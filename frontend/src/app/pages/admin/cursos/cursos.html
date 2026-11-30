@@ -8,9 +8,12 @@
 
       <div>
         <span class="eyebrow">PLATAFORMA ACADÉMICA</span>
-        <h1>{{ rol === 'ALUMNO' ? 'Mis Cursos' : 'Gestión de Cursos' }}</h1>
+        <h1>{{ rol === 'ADMIN' ? 'Gestión de Cursos' : 'Mis Cursos' }}</h1>
 
-        <p>{{ rol === 'ALUMNO' ? 'Consulta los cursos en los que estás inscrito.' : 'Administra los cursos y sus docentes responsables.' }}</p>
+        <p>{{ rol === 'ADMIN' ? 'Administra los cursos y sus docentes reponsables' :
+        rol === 'DOCENTE'
+        ? 'Consulta los cursos que tienes asignados y sus alumnos matriculados.' :
+        'Consulta los cursos en los que estas inscritos' }} </p>
       </div>
     </div>
 
@@ -31,6 +34,90 @@
     </button>
   }
   </header>
+
+@if (rol === 'DOCENTE') {
+
+  @if (cargandoCursosDocente) {
+    <div class="empty-state">
+      <i class="bi bi-arrow-repeat"></i>
+      <h3>Cargando tus cursos...</h3>
+      <p>Estamos consultando tus cursos asignados.</p>
+    </div>
+  } @else {
+
+    <section class="course-summary">
+
+      <article class="summary-card">
+        <div class="summary-icon icon-blue">
+          <i class="bi bi-journal-bookmark"></i>
+        </div>
+        <div>
+          <span>Cursos asignados</span>
+          <strong>{{ cursosDocente.length }}</strong>
+        </div>
+      </article>
+
+      <article class="summary-card">
+        <div class="summary-icon icon-green">
+          <i class="bi bi-people"></i>
+        </div>
+        <div>
+          <span>Alumnos matriculados</span>
+          <strong>{{ totalAlumnosDocente }}</strong>
+        </div>
+      </article>
+
+    </section>
+
+    @if (cursosDocente.length > 0) {
+
+      <section class="teacher-courses-grid">
+
+        @for (curso of cursosDocente; track curso.id) {
+
+          <article class="teacher-course-card">
+
+            <div class="teacher-course-icon">
+              <i class="bi bi-journal-bookmark-fill"></i>
+            </div>
+
+            <div class="teacher-course-info">
+              <span class="eyebrow">CURSO ASIGNADO</span>
+              <h2>{{ curso.nombre }}</h2>
+              <p>
+                <i class="bi bi-people-fill"></i>
+                {{ curso.totalAlumnos }}
+                {{ curso.totalAlumnos === 1 ? 'alumno matriculado' : 'alumnos matriculados' }}
+              </p>
+            </div>
+
+            <div class="teacher-course-footer">
+              <span>Mis estudiantes</span>
+              <strong>{{ curso.totalAlumnos }}</strong>
+            </div>
+
+          </article>
+
+        }
+
+      </section>
+
+    } @else {
+
+      <div class="empty-state">
+        <div class="empty-icon">
+          <i class="bi bi-journal-x"></i>
+        </div>
+        <h3>No tienes cursos asignados</h3>
+        <p>Cuando el administrador te asigne cursos, aparecerán aquí.</p>
+      </div>
+
+    }
+
+  }
+
+}
+
 
   @if (rol === 'ADMIN') {
   <section class="course-summary">
@@ -141,6 +228,7 @@
     </section>
   }
 
+  @if (rol !== 'DOCENTE') {
   <section class="course-table-card">
     <div class="table-heading">
       <div>
@@ -249,6 +337,7 @@
       </div>
     }
   </section>
+}
 
   @if (mostrarConfirmacionEliminar) {
   <div class="modal-overlay" (click)="cancelarEliminacion()">

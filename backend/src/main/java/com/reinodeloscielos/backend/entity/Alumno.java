@@ -32,6 +32,10 @@ public class Alumno {
     @Column(length = 20)
     private String telefono;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "institucion_id")
+    private Institucion institucion;
+
     public Alumno() {
     }
 
@@ -73,5 +77,13 @@ public class Alumno {
 
     public void setTelefono(String telefono) {
         this.telefono = telefono;
+    }
+
+    public Institucion getInstitucion() {
+    return institucion;
+    }
+
+    public void setInstitucion(Institucion institucion) {
+        this.institucion = institucion;
     }
 }

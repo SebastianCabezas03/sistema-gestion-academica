@@ -17,51 +17,55 @@ import java.util.Map;
 @CrossOrigin(origins = "http://localhost:4200")
 public class AuthController {
 
-    private final AuthenticationManager authenticationManager;
-    private final UsuarioRepository usuarioRepository;
-    private final JwtService jwtService;
+private final AuthenticationManager authenticationManager;
+private final UsuarioRepository usuarioRepository;
+private final JwtService jwtService;
 
-    public AuthController(
-            AuthenticationManager authenticationManager,
-            UsuarioRepository usuarioRepository,
-            JwtService jwtService) {
+public AuthController(
+        AuthenticationManager authenticationManager,
+        UsuarioRepository usuarioRepository,
+        JwtService jwtService) {
         this.authenticationManager = authenticationManager;
         this.usuarioRepository = usuarioRepository;
         this.jwtService = jwtService;
-    }
+}
 
-    @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+@PostMapping("/login")
+public ResponseEntity<?> login(@RequestBody LoginRequest request) {
         try {
-            Authentication authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(
-                            request.username(),
-                            request.password()
-                    )
-            );
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                request.username(),
+                request.password()
+                )
+        );
 
-            Usuario usuario = usuarioRepository
-                    .findByUsername(authentication.getName())
-                    .orElseThrow();
+        Usuario usuario = usuarioRepository
+                .findByUsername(authentication.getName())
+                .orElseThrow();
 
-            String token = jwtService.generarToken(
-                    usuario.getUsername(),
-                    usuario.getRol()
-            );
+        String token = jwtService.generarToken(
+                usuario.getUsername(),
+                usuario.getRol()
+        );
 
-            return ResponseEntity.ok(Map.of(
-                    "mensaje", "Inicio de sesión correcto",
-                    "username", usuario.getUsername(),
-                    "rol", usuario.getRol(),
-                    "token", token
-            ));
+        return ResponseEntity.ok(Map.of(
+                "mensaje", "Inicio de sesión correcto",
+                "username", usuario.getUsername(),
+                "rol", usuario.getRol(),
+                "token", token
+        ));
 
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("mensaje", "Usuario o contraseña incorrectos"));
-        }
-    }
+                System.err.println("ERROR DE LOGIN: "
+                        + e.getClass().getSimpleName()
+                        + " - " + e.getMessage());
 
-    public record LoginRequest(String username, String password) {
-    }
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("mensaje", "Usuario o contraseña incorrectos"));
+        }
+}
+
+public record LoginRequest(String username, String password) {
+}
 }

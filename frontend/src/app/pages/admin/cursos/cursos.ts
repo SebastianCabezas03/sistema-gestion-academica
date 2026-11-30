@@ -6,6 +6,8 @@ import { Curso } from '../../../models/Curso';
 import { CursoService } from '../../../services/curso-service';
 import { DocenteService } from '../../../services/docentes';
 import { HttpClient } from '@angular/common/http';
+import { forkJoin, of } from 'rxjs';
+import { map, catchError } from 'rxjs/operators';
 
 @Component({
   selector: 'app-cursos',
@@ -29,6 +31,9 @@ get cursosSinDocente(): number {
 }
 
   cursos: Curso[] = [];
+  cursosDocente: any[] = [];
+  cargandoCursosDocente = false;
+  totalAlumnosDocente = 0;
   docentes: any[] = [];
 
   mostrarFormulario: boolean = false;
@@ -48,27 +53,26 @@ get cursosSinDocente(): number {
     private http: HttpClient
   ) {}
 
-
-
   ngOnInit(): void {
-    const rol = sessionStorage.getItem('rol');
+  const rol = sessionStorage.getItem('rol');
 
-    if (rol === 'ALUMNO') {
-      this.cargarMisCursos();
-      return;
-    }
-
-    if (rol === 'ADMIN'){
-      this.cargarCursos();
-      this.cargarDocentes();
-      return;
-    }
-
-    if (rol === 'DOCENTE'){
-      console.log('Vista de cursos para docente pendiente');
-    }
-
+  if (rol === 'ALUMNO') {
+    this.cargarMisCursos();
+    return;
   }
+
+  if (rol === 'ADMIN') {
+    this.cargarCursos();
+    this.cargarDocentes();
+    return;
+  }
+
+  if (rol === 'DOCENTE') {
+    this.cargarCursosDocente();
+  }
+}
+
+
 
   cargarCursos(): void {
     this.cursoService.listar().subscribe({
@@ -96,6 +100,66 @@ get cursosSinDocente(): number {
     },
     error: (err) => {
       console.error('Error al cargar mis cursos:', err);
+    }
+  });
+}
+
+  cargarCursosDocente(): void {
+  this.cargandoCursosDocente = true;
+
+  this.http.get<any[]>(
+    'http://localhost:8080/api/docente/asistencia/mis-cursos'
+  ).subscribe({
+    next: (cursos) => {
+
+      if (cursos.length === 0) {
+        this.cursosDocente = [];
+        this.totalAlumnosDocente = 0;
+        this.cargandoCursosDocente = false;
+        this.cdr.detectChanges();
+        return;
+      }
+
+      const consultas = cursos.map(curso =>
+        this.http.get<any[]>(
+          `http://localhost:8080/api/docente/asistencia/curso/${curso.id}/alumnos`
+        ).pipe(
+          map(alumnos => ({
+            id: curso.id,
+            nombre: curso.nombreCurso,
+            totalAlumnos: alumnos.length
+          })),
+          catchError(err => {
+            console.error('Error al consultar alumnos del curso:', err);
+            return of({
+              id: curso.id,
+              nombre: curso.nombreCurso,
+              totalAlumnos: 0
+            });
+          })
+        )
+      );
+
+      forkJoin(consultas).subscribe({
+        next: (resultado) => {
+          this.cursosDocente = resultado;
+          this.totalAlumnosDocente = resultado.reduce(
+            (total, curso) => total + curso.totalAlumnos, 0
+          );
+          this.cargandoCursosDocente = false;
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          console.error('Error al cargar los cursos:', err);
+          this.cargandoCursosDocente = false;
+          this.cdr.detectChanges();
+        }
+      });
+    },
+    error: (err) => {
+      console.error('Error al cargar los cursos asignados:', err);
+      this.cargandoCursosDocente = false;
+      this.cdr.detectChanges();
     }
   });
 }
