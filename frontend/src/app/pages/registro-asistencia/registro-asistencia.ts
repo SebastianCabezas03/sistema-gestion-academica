@@ -87,41 +87,18 @@ export class RegistroAsistenciaComponent implements OnInit {
     this.error = '';
     this.mensaje = '';
 
-    let completados = 0;
-    let errores = 0;
-
-    this.alumnos.forEach(alumno => {
-      this.asistenciaService.registrar({
-        alumnoId: alumno.alumnoId,
-        cursoId: this.cursoSeleccionado!,
-        fecha: this.fecha,
-        estado: alumno.estado
-      }).subscribe({
-        next: () => {
-          completados++;
-          this.finalizarGuardado(completados, errores);
-        },
-        error: (err) => {
-          errores++;
-          console.error('Error al registrar asistencia:', err);
-          this.finalizarGuardado(completados, errores);
-        }
-      });
-    });
-  }
-
-  private finalizarGuardado(completados: number, errores: number): void {
-    if (completados + errores === this.alumnos.length) {
-      this.guardando = false;
-
-      if (errores === 0) {
+    const detalles = this.alumnos.map(({ alumnoId, estado }) => ({ alumnoId, estado }));
+    this.asistenciaService.registrarLote(this.cursoSeleccionado, this.fecha, detalles).subscribe({
+      next: () => {
         this.mensaje = 'Asistencia registrada correctamente.';
-      } else {
-        this.mensaje =
-          `Se guardaron ${completados} registros. ${errores} no pudieron guardarse; posiblemente ya existían.`;
+        this.guardando = false;
+        this.cdr.detectChanges();
+      },
+      error: err => {
+        this.error = err.status === 409 ? 'Ya existe asistencia para esta fecha. Revisa el reporte del curso.' : 'No se pudo guardar la asistencia.';
+        this.guardando = false;
+        this.cdr.detectChanges();
       }
-
-      this.cdr.detectChanges();
-    }
+    });
   }
 }

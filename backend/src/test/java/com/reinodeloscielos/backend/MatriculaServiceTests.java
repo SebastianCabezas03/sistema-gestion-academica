@@ -47,8 +47,9 @@ class MatriculaServiceTests {
         verify(matriculas, never()).saveAllAndFlush(anyList());
     }
 
-    @Test void duplicadoInclusoCanceladoSeRechaza() {
-        when(matriculas.existsByAlumnoIdAndCursoId(1L, 2L)).thenReturn(true);
+    @Test void duplicadoActivoSeRechaza() {
+        Matricula activa = existente();
+        when(matriculas.findByAlumnoIdAndCursoId(1L, 2L)).thenReturn(Optional.of(activa));
         var ex = assertThrows(ResponseStatusException.class,
                 () -> service.registrar(new MatriculaRequestDto(1L, List.of(2L), LocalDate.now())));
         assertEquals(409, ex.getStatusCode().value());
@@ -83,6 +84,16 @@ class MatriculaServiceTests {
                 new MatriculaUpdateDto(1L, 2L, LocalDate.now(), Matricula.Estado.ACTIVA)));
         assertEquals(409, ex.getStatusCode().value());
         verify(matriculas, never()).saveAndFlush(any());
+    }
+
+    @Test void registrarReactivaLaCanceladaSinDuplicarla() {
+        Matricula anterior = existente();
+        anterior.setEstado(Matricula.Estado.CANCELADA);
+        when(matriculas.findByAlumnoIdAndCursoId(1L, 2L)).thenReturn(Optional.of(anterior));
+        when(matriculas.saveAllAndFlush(List.of(anterior))).thenReturn(List.of(anterior));
+        var resultado = service.registrar(new MatriculaRequestDto(1L, List.of(2L), LocalDate.now()));
+        assertEquals(Matricula.Estado.ACTIVA, resultado.get(0).estado());
+        verify(matriculas).saveAllAndFlush(List.of(anterior));
     }
 
     private Matricula existente() {

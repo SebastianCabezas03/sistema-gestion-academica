@@ -46,6 +46,7 @@ public class Asistencia {
 
     @NotNull(message = "El estado de asistencia es obligatorio")
     @Enumerated(EnumType.STRING)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
     @Column(nullable = false, length = 15)
     private Estado estado;
 

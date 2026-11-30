@@ -39,16 +39,19 @@ public class DocenteAsistenciaController {
         this.matriculaRepository = matriculaRepository;
     }
 
+    public record CursoAsignado(Long id, String nombreCurso, String nombreDocente) {}
+
     // Obtener los cursos asignados al docente autenticado.
     @GetMapping("/mis-cursos")
     @Transactional(readOnly = true)
-    public List<Curso> misCursos(Authentication authentication) {
+    public List<CursoAsignado> misCursos(Authentication authentication) {
 
         Usuario usuario = obtenerDocente(authentication);
 
         return cursoRepository.findByDocenteIdOrderByNombreCursoAsc(
                 usuario.getDocente().getId()
-        );
+        ).stream().map(curso -> new CursoAsignado(curso.getId(), curso.getNombreCurso(),
+                usuario.getDocente().getNombres() + " " + usuario.getDocente().getApellidos())).toList();
     }
 
     // Obtener los alumnos con matrícula activa en un curso.

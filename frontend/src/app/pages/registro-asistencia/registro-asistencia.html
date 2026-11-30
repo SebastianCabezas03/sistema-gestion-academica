@@ -19,7 +19,7 @@
       <label for="curso">Seleccionar curso</label>
 
       <select
-        id="curso"
+        id="curso" [disabled]="cargando || guardando"
         class="form-control-custom"
         [(ngModel)]="cursoSeleccionado"
         (change)="seleccionarCurso()">
@@ -38,7 +38,7 @@
       <label for="fecha">Fecha de clase</label>
 
       <input
-        id="fecha"
+        id="fecha" [disabled]="guardando"
         type="date"
         class="form-control-custom"
         [(ngModel)]="fecha">
@@ -106,7 +106,7 @@
 
                 <td>
                   <select
-                    class="status-select"
+                    class="status-select" [disabled]="guardando"
                     [(ngModel)]="alumno.estado">
 
                     <option value="ASISTIO">Asistió</option>
