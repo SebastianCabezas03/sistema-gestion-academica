@@ -41,9 +41,9 @@ describe('Matrículas', () => {
     expect(component.mostrarFormulario).toBeTrue();
     expect(component.guardando).toBeFalse();
   });
-  it('incluye canceladas al detectar cursos previamente matriculados', () => {
+  it('permite seleccionar un curso para reactivar su matrícula cancelada', () => {
     component.alumnoId = 2; component.matriculas = [{ ...matricula, estado: 'CANCELADA' }];
-    expect(component.yaMatriculado(3)).toBeTrue();
+    expect(component.yaMatriculado(3)).toBeFalse();
   });
   it('filtra por alumno o curso y estado', () => {
     component.matriculas = [matricula, { ...matricula, id: 2, estado: 'CANCELADA' }];

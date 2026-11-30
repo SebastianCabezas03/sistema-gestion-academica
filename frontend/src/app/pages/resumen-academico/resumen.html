@@ -1,0 +1,52 @@
+<section class="panel">
+<h1>{{ rol === 'ALUMNO' ? 'Mi historial académico' : 'Reportes académicos' }}</h1>
+@if (error) { <p role="alert">{{ error }}</p> }
+@if (ocupado) { <p role="status">Cargando…</p> }
+@if (historial; as h) {
+  <p>Asistencia: {{ h.resumen.porcentajeAsistencia }} %</p>
+  <h2>Matrículas</h2>
+  <table><thead><tr><th>Curso</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>
+    @for (m of h.matriculas; track m) { <tr><td>{{ m.nombreCurso }}</td><td>{{ m.fecha }}</td><td>{{ m.estado }}</td></tr> }
+    @empty { <tr><td colspan="3">Sin matrículas.</td></tr> }
+  </tbody></table>
+  <h2>Asistencia</h2>
+  <table><thead><tr><th>Curso</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>
+    @for (a of h.asistencias; track a) { <tr><td>{{ a.nombreCurso }}</td><td>{{ a.fecha }}</td><td>{{ a.estado }}</td></tr> }
+    @empty { <tr><td colspan="3">Sin registros.</td></tr> }
+  </tbody></table>
+}
+@if (totales; as t) {
+  <h2>Estadísticas generales</h2>
+  <p>{{ t.totalAlumnos }} alumnos · {{ t.totalDocentes }} docentes · {{ t.matriculasActivas }} matrículas activas · {{ t.totalEvaluaciones }} evaluaciones</p>
+  <p>Promedio general: {{ general?.promedioGeneral }} · Asistencia: {{ general?.porcentajeAsistencia }} %</p>
+  <h2>Rendimiento por curso</h2>
+  <table><thead><tr><th>Curso</th><th>Calificaciones</th><th>Promedio</th><th>Asistencia</th></tr></thead><tbody>
+    @for (c of rendimiento; track c) { <tr><td>{{ c.nombreCurso }}</td><td>{{ c.totalCalificaciones }}</td><td>{{ c.promedioGeneral }}</td><td>{{ c.porcentajeAsistencia }} %</td></tr> }
+  </tbody></table>
+}
+@if (rol === 'ADMIN' || rol === 'DOCENTE') {
+  <h2>Reporte por curso</h2>
+  <form (ngSubmit)="consultar()" (change)="consultado = false">
+    <fieldset [disabled]="ocupado"><label>Curso <select name="curso" [(ngModel)]="cursoId" required>
+      <option [ngValue]="null">Selecciona un curso</option>
+      @for (c of cursos; track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
+    </select></label>
+    <p>Para filtrar la asistencia por período, indica ambas fechas.</p>
+    <label>Desde <input type="date" name="inicio" [(ngModel)]="inicio"></label>
+    <label>Hasta <input type="date" name="fin" [(ngModel)]="fin"></label>
+    <button [disabled]="!cursoId || (!!inicio !== !!fin) || inicio > fin">Consultar</button></fieldset>
+  </form>
+  @if (consultado) {
+    <h3>Matrículas del curso</h3>
+    <table><thead><tr><th>Alumno</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>
+      @for (m of inscripciones; track m) { <tr><td>{{ m.nombreAlumno }}</td><td>{{ m.fecha }}</td><td>{{ m.estado }}</td></tr> }
+      @empty { <tr><td colspan="3">Sin matrículas.</td></tr> }
+    </tbody></table>
+    <h3>Asistencia del curso</h3>
+    <table><thead><tr><th>Alumno</th><th>Asistencias</th><th>Faltas</th><th>Tardanzas</th></tr></thead><tbody>
+      @for (a of asistencias; track a) { <tr><td>{{ a.nombreAlumno }}</td><td>{{ a.asistencias }}</td><td>{{ a.faltas }}</td><td>{{ a.tardanzas }}</td></tr> }
+      @empty { <tr><td colspan="4">Sin registros.</td></tr> }
+    </tbody></table>
+  }
+}
+</section>

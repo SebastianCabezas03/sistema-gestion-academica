@@ -1,7 +1,7 @@
 # Módulo de matrículas
 
 Una matrícula vincula un alumno con un curso. Se puede inscribir al mismo alumno
-en varios cursos en una operación: si alguno no existe o ya tiene matrícula,
+en varios cursos en una operación: si alguno no existe o ya tiene una matrícula activa,
 se rechaza todo el lote sin guardar inscripciones parciales.
 
 ## Puesta en marcha
@@ -27,7 +27,7 @@ Ejemplo de registro:
 
 La fecha es obligatoria y no puede ser futura. Para editar se envían `alumnoId`,
 `cursoId`, `fecha` y `estado` (`ACTIVA` o `CANCELADA`). Una matrícula cancelada
-también ocupa la combinación alumno/curso: se reactiva con Editar, sin duplicarla.
+se reactiva con Editar o al inscribir de nuevo al alumno en ese curso. Conserva su ID.
 No se implementan periodos académicos ni pagos en este alcance.
 
 La cancelación es idempotente. Las claves foráneas impiden borrar alumnos o cursos
@@ -36,7 +36,7 @@ con matrículas; cancelar no elimina esa relación ni su historial.
 ## Comprobaciones
 
 - Registrar dos cursos y comprobar que aparecen dos filas y aumenta el contador.
-- Repetir alumno/curso: debe responder 409 y no crear filas.
+- Repetir alumno/curso con matrícula activa: debe responder 409 y no crear filas.
 - Enviar un lote con un curso inexistente: 404 sin guardar ninguna matrícula.
 - Enviar fecha futura, alumno nulo o selección vacía: 400.
 - Editar una inscripción, cancelarla y reactivarla: conserva su ID.

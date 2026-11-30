@@ -49,6 +49,8 @@ public class SecurityConfig {
 
             .authorizeHttpRequests(auth -> auth
 
+                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+
                 // Solicitudes OPTIONS para CORS
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 

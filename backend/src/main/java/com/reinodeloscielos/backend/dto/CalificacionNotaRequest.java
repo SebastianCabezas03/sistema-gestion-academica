@@ -12,6 +12,7 @@ public record CalificacionNotaRequest(
         @NotNull(message = "La nota es obligatoria")
         @DecimalMin(value = "0.00", message = "La nota mínima es 0")
         @DecimalMax(value = "20.00", message = "La nota máxima es 20")
+        @jakarta.validation.constraints.Digits(integer = 2, fraction = 2)
         BigDecimal nota
 
 ) {}

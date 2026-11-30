@@ -1,0 +1,45 @@
+<section class="panel">
+<h1>{{ rol === 'ALUMNO' ? 'Mis calificaciones' : 'Evaluaciones y calificaciones' }}</h1>
+@if (rol === 'DOCENTE') {
+  <label for="curso">Curso</label>
+  <select id="curso" [disabled]="ocupado" [ngModel]="cursoId" (ngModelChange)="seleccionarCurso($event)">
+    <option [ngValue]="null">Selecciona un curso</option>
+    @for (c of cursos; track c.id) { <option [ngValue]="c.id">{{ c.nombreCurso }}</option> }
+  </select>
+  @if (!ocupado && !error && !cursos.length) { <p>No tienes cursos asignados.</p> }
+  @if (cursoId) {
+    <h2>Nueva evaluación</h2>
+    <form #nueva="ngForm" (ngSubmit)="crearEvaluacion()">
+      <label>Nombre <input name="nombre" [(ngModel)]="nombre" required maxlength="100"></label>
+      <label>Fecha <input type="date" name="fecha" [(ngModel)]="fecha" required></label>
+      <button [disabled]="ocupado || nueva.invalid || !nombre.trim()">Crear evaluación</button>
+    </form>
+    <h2>Registro de notas</h2>
+    <label for="evaluacion">Evaluación</label>
+    <select id="evaluacion" [disabled]="ocupado" [ngModel]="evaluacionId" (ngModelChange)="seleccionarEvaluacion($event)">
+      <option [ngValue]="null">Selecciona una evaluación</option>
+      @for (e of evaluaciones; track e.id) { <option [ngValue]="e.id">{{ e.nombre }} · {{ e.fecha }}</option> }
+    </select>
+    @if (evaluacionId) {
+      <p>Nota de 0 a 20, con hasta dos decimales.</p>
+      @for (a of alumnos; track a.alumnoId) {
+        <form class="fila" #fila="ngForm" (ngSubmit)="guardar(a, campo.value)">
+          <label [for]="'nota-' + a.alumnoId">{{ a.nombreAlumno }}</label>
+          <input [id]="'nota-' + a.alumnoId" name="nota" type="number" min="0" max="20" step=".01" required
+            [ngModel]="porAlumno.get(a.alumnoId)?.nota ?? null" #campo="ngModel" #entrada>
+          <button [disabled]="ocupado || fila.invalid || !entrada.validity.valid">Guardar</button>
+        </form>
+      } @empty { <p>No hay alumnos con matrícula activa.</p> }
+    }
+  }
+} @else if (rol === 'ALUMNO') {
+  @if (notas.length) {
+    <table><thead><tr><th>Curso</th><th>Evaluación</th><th>Fecha</th><th>Nota</th></tr></thead><tbody>
+      @for (n of notas; track n.id) { <tr><td>{{ n.nombreCurso }}</td><td>{{ n.nombreEvaluacion }}</td><td>{{ n.fechaEvaluacion }}</td><td>{{ n.nota }}</td></tr> }
+    </tbody></table>
+  } @else if (!ocupado && !error) { <p>Aún no tienes calificaciones registradas.</p> }
+}
+@if (ocupado) { <p role="status">Procesando…</p> }
+@if (mensaje) { <p role="status">{{ mensaje }}</p> }
+@if (error) { <p role="alert">{{ error }}</p> }
+</section>
