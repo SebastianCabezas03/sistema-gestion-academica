@@ -2,6 +2,7 @@
 package com.reinodeloscielos.backend.service;
 
 import com.reinodeloscielos.backend.entity.Alumno;
+import com.reinodeloscielos.backend.entity.Institucion;
 import com.reinodeloscielos.backend.repository.AlumnoRepository;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -16,44 +17,82 @@ import java.util.List;
 public class AlumnoService {
 
     private final AlumnoRepository alumnoRepository;
+    private final AuthenticatedUserService authenticatedUserService;
 
-    public AlumnoService(AlumnoRepository alumnoRepository) {
+    public AlumnoService(
+            AlumnoRepository alumnoRepository,
+            AuthenticatedUserService authenticatedUserService) {
+
         this.alumnoRepository = alumnoRepository;
+        this.authenticatedUserService = authenticatedUserService;
     }
 
-    // Listar todos los alumnos
+    // Obtener institución del usuario autenticado
+    private Long obtenerInstitucionId() {
+        return authenticatedUserService.obtenerInstitucionId();
+    }
+
+    // Listar alumnos de la institución actual
     public List<Alumno> listar() {
-        return alumnoRepository.findAll();
+
+        Long institucionId = obtenerInstitucionId();
+
+        return alumnoRepository
+                .findAllByInstitucion_IdOrderByApellidosAsc(institucionId);
     }
 
-    // Buscar alumno por identificador
+    // Buscar alumno por ID dentro de la institución actual
     public Alumno buscarPorId(Long id) {
-        return alumnoRepository.findById(id)
+
+        Long institucionId = obtenerInstitucionId();
+
+        return alumnoRepository
+                .findByIdAndInstitucion_Id(id, institucionId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Alumno no encontrado"
                 ));
     }
 
-    // Buscar alumnos por nombres o apellidos
+    // Buscar alumnos dentro de la institución actual
     public List<Alumno> buscar(String texto) {
 
+        Long institucionId = obtenerInstitucionId();
+
         if (texto == null || texto.isBlank()) {
-            return listar();
+            return alumnoRepository
+                    .findAllByInstitucion_IdOrderByApellidosAsc(institucionId);
         }
 
         String busqueda = texto.trim();
 
-        return alumnoRepository
-                .findByNombresContainingIgnoreCaseOrApellidosContainingIgnoreCase(
-                        busqueda,
-                        busqueda
-                );
+        List<Alumno> porNombres =
+                alumnoRepository
+                        .findByInstitucion_IdAndNombresContainingIgnoreCase(
+                                institucionId,
+                                busqueda
+                        );
+
+        List<Alumno> porApellidos =
+                alumnoRepository
+                        .findByInstitucion_IdAndApellidosContainingIgnoreCase(
+                                institucionId,
+                                busqueda
+                        );
+
+        java.util.Map<Long, Alumno> resultados = new java.util.LinkedHashMap<>();
+
+        porNombres.forEach(a -> resultados.put(a.getId(), a));
+        porApellidos.forEach(a -> resultados.put(a.getId(), a));
+
+        return List.copyOf(resultados.values());
     }
 
-    // Registrar alumno
+    // Registrar alumno y asignar institución automáticamente
     @Transactional
     public Alumno crear(Alumno alumno) {
+
+        Long institucionId = obtenerInstitucionId();
 
         alumno.setId(null);
 
@@ -63,10 +102,15 @@ public class AlumnoService {
         validarCorreoDuplicado(alumno.getCorreo(), null);
         validarTelefonoDuplicado(alumno.getTelefono(), null);
 
+        Institucion institucion = new Institucion();
+        institucion.setId(institucionId);
+
+        alumno.setInstitucion(institucion);
+
         return alumnoRepository.save(alumno);
     }
 
-    // Actualizar alumno
+    // Actualizar alumno dentro de la institución actual
     @Transactional
     public Alumno actualizar(Long id, Alumno datos) {
 
@@ -86,7 +130,7 @@ public class AlumnoService {
         return alumnoRepository.save(alumno);
     }
 
-    // Eliminar alumno
+    // Eliminar alumno dentro de la institución actual
     @Transactional
     public void eliminar(Long id) {
 

@@ -1,7 +1,9 @@
 
 <div class="super-admin-layout">
 
+  <!-- MENÚ LATERAL -->
   <aside class="sidebar">
+
     <div class="brand">
       <div class="brand-icon">SA</div>
       <div>
@@ -13,28 +15,44 @@
     <div class="menu-label">ADMINISTRACIÓN GLOBAL</div>
 
     <nav class="menu">
-      <a class="menu-item active">
+
+      <a
+        class="menu-item"
+        [class.active]="seccionActiva === 'resumen'"
+        (click)="cambiarSeccion('resumen')">
         <span>▦</span>
         <span>Resumen general</span>
       </a>
 
-      <a class="menu-item active">
+      <a
+        class="menu-item"
+        [class.active]="seccionActiva === 'instituciones'"
+        (click)="cambiarSeccion('instituciones')">
         <span>🏫</span>
         <span>Instituciones</span>
       </a>
 
-      <a class="menu-item">
+      <a
+        class="menu-item"
+        [class.active]="seccionActiva === 'administradores'"
+        (click)="cambiarSeccion('administradores')">
         <span>👥</span>
         <span>Administradores</span>
       </a>
 
-      <a class="menu-item">
+      <a
+        class="menu-item"
+        [class.active]="seccionActiva === 'configuracion'"
+        (click)="cambiarSeccion('configuracion')">
         <span>⚙</span>
         <span>Configuración</span>
       </a>
+
     </nav>
 
+    <!-- USUARIO -->
     <div class="sidebar-bottom">
+
       <div class="user-info">
         <div class="avatar">SA</div>
         <div>
@@ -46,12 +64,17 @@
       <button class="logout-button" (click)="cerrarSesion()">
         Cerrar sesión
       </button>
+
     </div>
+
   </aside>
 
+  <!-- CONTENIDO PRINCIPAL -->
   <main class="main-content">
 
+    <!-- CABECERA -->
     <header class="topbar">
+
       <div>
         <h1>Panel de control global</h1>
         <p>Administración de instituciones educativas</p>
@@ -61,53 +84,28 @@
         <span></span>
         Super Admin
       </div>
+
     </header>
 
+    <!-- BIENVENIDA -->
     <section class="welcome-section">
+
       <div>
         <span class="welcome-tag">CENTRO DE CONTROL</span>
+
         <h2>Bienvenido, {{ usuario }}</h2>
+
         <p>
           Desde aquí podrás gestionar todas las instituciones
           registradas en EduControl.
         </p>
       </div>
+
       <div class="welcome-icon">🏛️</div>
-    </section>
-
-    <!-- ESTADÍSTICAS -->
-    <section class="stats-grid">
-
-      <article class="stat-card">
-        <div class="stat-icon purple">🏫</div>
-        <div>
-          <span>Total de instituciones</span>
-          <h3>{{ totalInstituciones }}</h3>
-          <small>Instituciones registradas</small>
-        </div>
-      </article>
-
-      <article class="stat-card">
-        <div class="stat-icon green">✓</div>
-        <div>
-          <span>Instituciones activas</span>
-          <h3>{{ institucionesActivas }}</h3>
-          <small>Instituciones habilitadas</small>
-        </div>
-      </article>
-
-      <article class="stat-card">
-        <div class="stat-icon orange">⏸</div>
-        <div>
-          <span>Instituciones inactivas</span>
-          <h3>{{ institucionesInactivas }}</h3>
-          <small>Instituciones deshabilitadas</small>
-        </div>
-      </article>
 
     </section>
 
-    <!-- MENSAJES -->
+    <!-- MENSAJES GENERALES -->
     <div class="alert success" *ngIf="mensaje">
       {{ mensaje }}
     </div>
@@ -116,185 +114,491 @@
       {{ error }}
     </div>
 
-    <!-- GESTIÓN DE INSTITUCIONES -->
-    <section class="content-card">
+    <!-- ================================= -->
+    <!-- SECCIÓN RESUMEN GENERAL -->
+    <!-- ================================= -->
 
-      <div class="section-heading">
-        <div>
-          <h2>Gestión de instituciones</h2>
-          <p>
-            Administra las instituciones educativas de la plataforma.
-          </p>
+    <ng-container *ngIf="seccionActiva === 'resumen'">
+
+      <section class="stats-grid">
+
+        <article class="stat-card">
+          <div class="stat-icon purple">🏫</div>
+
+          <div>
+            <span>Total de instituciones</span>
+            <h3>{{ totalInstituciones }}</h3>
+            <small>Instituciones registradas</small>
+          </div>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-icon green">✓</div>
+
+          <div>
+            <span>Instituciones activas</span>
+            <h3>{{ institucionesActivas }}</h3>
+            <small>Instituciones habilitadas</small>
+          </div>
+        </article>
+
+        <article class="stat-card">
+          <div class="stat-icon orange">⏸</div>
+
+          <div>
+            <span>Instituciones inactivas</span>
+            <h3>{{ institucionesInactivas }}</h3>
+            <small>Instituciones deshabilitadas</small>
+          </div>
+        </article>
+
+      </section>
+
+      <section class="content-card">
+
+        <div class="section-heading">
+          <div>
+            <h2>Resumen general</h2>
+            <p>Estado actual de las instituciones de EduControl.</p>
+          </div>
+
+          <button
+            class="primary-button"
+            (click)="cambiarSeccion('instituciones')">
+            Gestionar instituciones
+          </button>
         </div>
 
-        <button
-          class="primary-button"
-          (click)="abrirFormulario()"
-          [disabled]="cargando || guardando">
-          + Registrar institución
-        </button>
-      </div>
+      </section>
 
-      <!-- FORMULARIO -->
-      <div class="institution-form" *ngIf="mostrarFormulario">
+    </ng-container>
 
-        <h3>
-          {{ editando ? 'Editar institución' : 'Registrar institución' }}
-        </h3>
+    <!-- ================================= -->
+    <!-- SECCIÓN INSTITUCIONES -->
+    <!-- ================================= -->
 
-        <form (ngSubmit)="guardarInstitucion()">
+    <ng-container *ngIf="seccionActiva === 'instituciones'">
 
-          <div class="form-grid">
+      <section class="stats-grid">
 
-            <div class="form-group">
-              <label>Nombre de la institución *</label>
-              <input
-                type="text"
-                name="nombre"
-                [(ngModel)]="formulario.nombre"
-                placeholder="Ej. San Vicente de Paul"
-                required>
-            </div>
+        <article class="stat-card">
+          <div class="stat-icon purple">🏫</div>
 
-            <div class="form-group">
-              <label>RUC</label>
-              <input
-                type="text"
-                name="ruc"
-                [(ngModel)]="formulario.ruc"
-                placeholder="Ingrese el RUC">
-            </div>
+          <div>
+            <span>Total de instituciones</span>
+            <h3>{{ totalInstituciones }}</h3>
+            <small>Instituciones registradas</small>
+          </div>
+        </article>
 
-            <div class="form-group">
-              <label>Correo electrónico</label>
-              <input
-                type="email"
-                name="correo"
-                [(ngModel)]="formulario.correo"
-                placeholder="institucion@correo.com">
-            </div>
+        <article class="stat-card">
+          <div class="stat-icon green">✓</div>
 
-            <div class="form-group">
-              <label>Teléfono</label>
-              <input
-                type="text"
-                name="telefono"
-                [(ngModel)]="formulario.telefono"
-                placeholder="Ingrese el teléfono">
-            </div>
+          <div>
+            <span>Instituciones activas</span>
+            <h3>{{ institucionesActivas }}</h3>
+            <small>Instituciones habilitadas</small>
+          </div>
+        </article>
 
-            <div class="form-group full-width">
-              <label>Dirección</label>
-              <input
-                type="text"
-                name="direccion"
-                [(ngModel)]="formulario.direccion"
-                placeholder="Dirección de la institución">
-            </div>
+        <article class="stat-card">
+          <div class="stat-icon orange">⏸</div>
 
+          <div>
+            <span>Instituciones inactivas</span>
+            <h3>{{ institucionesInactivas }}</h3>
+            <small>Instituciones deshabilitadas</small>
+          </div>
+        </article>
+
+      </section>
+
+      <section class="content-card">
+
+        <div class="section-heading">
+
+          <div>
+            <h2>Gestión de instituciones</h2>
+            <p>
+              Administra las instituciones educativas de la plataforma.
+            </p>
           </div>
 
-          <div class="form-actions">
-            <button
-              type="button"
-              class="secondary-button"
-              (click)="cancelarFormulario()"
-              [disabled]="guardando">
-              Cancelar
-            </button>
+          <button
+            class="primary-button"
+            (click)="abrirFormulario()"
+            [disabled]="cargando || guardando">
+            + Registrar institución
+          </button>
 
-            <button
-              type="submit"
-              class="primary-button"
-              [disabled]="guardando">
-              {{ guardando ? 'Guardando...' : (editando ? 'Guardar cambios' : 'Registrar institución') }}
-            </button>
+        </div>
+
+        <!-- FORMULARIO DE INSTITUCIONES -->
+        <div class="institution-form" *ngIf="mostrarFormulario">
+
+          <h3>
+            {{ editando ? 'Editar institución' : 'Registrar institución' }}
+          </h3>
+
+          <form (ngSubmit)="guardarInstitucion()">
+
+            <div class="form-grid">
+
+              <div class="form-group">
+                <label>Nombre de la institución *</label>
+
+                <input
+                  type="text"
+                  name="nombre"
+                  [(ngModel)]="formulario.nombre"
+                  placeholder="Ej. San Vicente de Paul"
+                  required>
+              </div>
+
+              <div class="form-group">
+                <label>RUC</label>
+
+                <input
+                  type="text"
+                  name="ruc"
+                  [(ngModel)]="formulario.ruc"
+                  placeholder="Ingrese el RUC">
+              </div>
+
+              <div class="form-group">
+                <label>Correo electrónico</label>
+
+                <input
+                  type="email"
+                  name="correo"
+                  [(ngModel)]="formulario.correo"
+                  placeholder="institucion@correo.com">
+              </div>
+
+              <div class="form-group">
+                <label>Teléfono</label>
+
+                <input
+                  type="text"
+                  name="telefono"
+                  [(ngModel)]="formulario.telefono"
+                  placeholder="Ingrese el teléfono">
+              </div>
+
+              <div class="form-group full-width">
+                <label>Dirección</label>
+
+                <input
+                  type="text"
+                  name="direccion"
+                  [(ngModel)]="formulario.direccion"
+                  placeholder="Dirección de la institución">
+              </div>
+
+            </div>
+
+            <div class="form-actions">
+
+              <button
+                type="button"
+                class="secondary-button"
+                (click)="cancelarFormulario()"
+                [disabled]="guardando">
+                Cancelar
+              </button>
+
+              <button
+                type="submit"
+                class="primary-button"
+                [disabled]="guardando">
+
+                {{
+                  guardando
+                    ? 'Guardando...'
+                    : (editando ? 'Guardar cambios' : 'Registrar institución')
+                }}
+
+              </button>
+
+            </div>
+
+          </form>
+
+        </div>
+
+        <!-- CARGANDO -->
+        <div class="loading-state" *ngIf="cargando">
+          Cargando instituciones...
+        </div>
+
+        <!-- TABLA DE INSTITUCIONES -->
+        <div
+          class="table-container"
+          *ngIf="!cargando && instituciones.length > 0">
+
+          <table class="institutions-table">
+
+            <thead>
+              <tr>
+                <th>Institución</th>
+                <th>RUC</th>
+                <th>Correo</th>
+                <th>Teléfono</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+
+            <tbody>
+
+              <tr *ngFor="let institucion of instituciones">
+
+                <td>
+                  <strong>{{ institucion.nombre }}</strong>
+
+                  <small class="institution-id">
+                    ID: {{ institucion.id }}
+                  </small>
+                </td>
+
+                <td>{{ institucion.ruc || '—' }}</td>
+
+                <td>{{ institucion.correo || '—' }}</td>
+
+                <td>{{ institucion.telefono || '—' }}</td>
+
+                <td>
+                  <span
+                    class="status-badge"
+                    [class.status-active]="institucion.activa"
+                    [class.status-inactive]="!institucion.activa">
+
+                    {{ institucion.activa ? 'Activa' : 'Inactiva' }}
+
+                  </span>
+                </td>
+
+                <td>
+
+                  <div class="action-buttons">
+
+                    <button
+                      class="edit-button"
+                      (click)="editarInstitucion(institucion)">
+                      Editar
+                    </button>
+
+                    <button
+                      class="toggle-button"
+                      [class.activate-button]="!institucion.activa"
+                      [class.deactivate-button]="institucion.activa"
+                      (click)="cambiarEstado(institucion)">
+
+                      {{ institucion.activa ? 'Desactivar' : 'Activar' }}
+
+                    </button>
+
+                  </div>
+
+                </td>
+
+              </tr>
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+        <!-- SIN INSTITUCIONES -->
+        <div
+          class="empty-state"
+          *ngIf="!cargando && instituciones.length === 0">
+
+          <div class="empty-icon">🏫</div>
+
+          <h3>No hay instituciones registradas</h3>
+
+          <p>Registra la primera institución para comenzar.</p>
+
+        </div>
+
+      </section>
+
+    </ng-container>
+
+    <!-- ================================= -->
+    <!-- SECCIÓN ADMINISTRADORES -->
+    <!-- ================================= -->
+
+    <ng-container *ngIf="seccionActiva === 'administradores'">
+
+      <section class="content-card">
+
+        <div class="section-heading">
+
+          <div>
+            <h2>Administradores institucionales</h2>
+
+            <p>
+              Crea las cuentas de administrador para cada institución
+              educativa registrada en EduControl.
+            </p>
           </div>
 
-        </form>
-      </div>
+        </div>
 
-      <!-- CARGANDO -->
-      <div class="loading-state" *ngIf="cargando">
-        Cargando instituciones...
-      </div>
+        <!-- FORMULARIO DE ADMINISTRADORES -->
+        <div class="institution-form">
 
-      <!-- TABLA -->
-      <div class="table-container" *ngIf="!cargando && instituciones.length > 0">
+          <h3>Crear administrador institucional</h3>
 
-        <table class="institutions-table">
-          <thead>
-            <tr>
-              <th>Institución</th>
-              <th>RUC</th>
-              <th>Correo</th>
-              <th>Teléfono</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
+          <p>
+            Registra un usuario y asígnalo a una institución educativa.
+          </p>
 
-          <tbody>
-            <tr *ngFor="let institucion of instituciones">
+          <form (ngSubmit)="crearAdministrador()">
 
-              <td>
-                <strong>{{ institucion.nombre }}</strong>
-                <small class="institution-id">
-                  ID: {{ institucion.id }}
-                </small>
-              </td>
+            <div class="form-grid">
 
-              <td>{{ institucion.ruc || '—' }}</td>
-              <td>{{ institucion.correo || '—' }}</td>
-              <td>{{ institucion.telefono || '—' }}</td>
+              <div class="form-group">
+                <label>Nombre de usuario *</label>
 
-              <td>
-                <span
-                  class="status-badge"
-                  [class.status-active]="institucion.activa"
-                  [class.status-inactive]="!institucion.activa">
-                  {{ institucion.activa ? 'Activa' : 'Inactiva' }}
-                </span>
-              </td>
+                <input
+                  type="text"
+                  name="usernameAdministrador"
+                  [(ngModel)]="formularioAdministrador.username"
+                  placeholder="Ej. admin_sanvicente"
+                  minlength="4"
+                  maxlength="100"
+                  pattern="[a-zA-Z0-9._-]+"
+                  required>
+              </div>
 
-              <td>
-                <div class="action-buttons">
+              <div class="form-group">
+                <label>Contraseña temporal *</label>
 
-                  <button
-                    class="edit-button"
-                    (click)="editarInstitucion(institucion)">
-                    Editar
-                  </button>
+                <input
+                  type="password"
+                  name="passwordAdministrador"
+                  [(ngModel)]="formularioAdministrador.password"
+                  placeholder="Mínimo 12 caracteres"
+                  minlength="12"
+                  maxlength="72"
+                  required>
+              </div>
 
-                  <button
-                    class="toggle-button"
-                    [class.activate-button]="!institucion.activa"
-                    [class.deactivate-button]="institucion.activa"
-                    (click)="cambiarEstado(institucion)">
-                    {{ institucion.activa ? 'Desactivar' : 'Activar' }}
-                  </button>
+              <div class="form-group full-width">
+                <label>Institución educativa *</label>
 
-                </div>
-              </td>
+                <select
+                  name="institucionAdministrador"
+                  [(ngModel)]="formularioAdministrador.institucionId"
+                  required>
 
-            </tr>
-          </tbody>
-        </table>
+                  <option [ngValue]="null">
+                    Selecciona una institución
+                  </option>
 
-      </div>
+                  <option
+                    *ngFor="let institucion of instituciones"
+                    [ngValue]="institucion.id"
+                    [disabled]="!institucion.activa">
 
-      <!-- SIN REGISTROS -->
-      <div
-        class="empty-state"
-        *ngIf="!cargando && instituciones.length === 0">
+                    {{ institucion.nombre }}
+                    {{ !institucion.activa ? '(Inactiva)' : '' }}
 
-        <div class="empty-icon">🏫</div>
-        <h3>No hay instituciones registradas</h3>
-        <p>Registra la primera institución para comenzar.</p>
+                  </option>
 
-      </div>
+                </select>
+              </div>
 
-    </section>
+            </div>
+
+            <!-- MENSAJES DEL FORMULARIO -->
+            <div
+              class="alert error"
+              *ngIf="errorAdministrador">
+              {{ errorAdministrador }}
+            </div>
+
+            <div
+              class="alert success"
+              *ngIf="mensajeAdministrador">
+              {{ mensajeAdministrador }}
+            </div>
+
+            <!-- BOTONES -->
+            <div class="form-actions">
+
+              <button
+                type="button"
+                class="secondary-button"
+                (click)="limpiarFormularioAdministrador()"
+                [disabled]="guardandoAdministrador">
+                Limpiar
+              </button>
+
+              <button
+                type="submit"
+                class="primary-button"
+                [disabled]="guardandoAdministrador">
+
+                {{
+                  guardandoAdministrador
+                    ? 'Creando administrador...'
+                    : 'Crear administrador'
+                }}
+
+              </button>
+
+            </div>
+
+          </form>
+
+        </div>
+
+      </section>
+
+    </ng-container>
+
+    <!-- ================================= -->
+    <!-- SECCIÓN CONFIGURACIÓN -->
+    <!-- ================================= -->
+
+    <ng-container *ngIf="seccionActiva === 'configuracion'">
+
+      <section class="content-card">
+
+        <div class="section-heading">
+
+          <div>
+            <h2>Configuración global</h2>
+
+            <p>
+              Configuración general de la plataforma EduControl.
+            </p>
+          </div>
+
+        </div>
+
+        <div class="empty-state">
+
+          <div class="empty-icon">⚙️</div>
+
+          <h3>Configuración</h3>
+
+          <p>
+            Próximamente podrás administrar las preferencias globales
+            de EduControl.
+          </p>
+
+        </div>
+
+      </section>
+
+    </ng-container>
 
   </main>
+
 </div>
