@@ -20,7 +20,7 @@ export class Login {
   cargando = false;
   error = '';
 
-  private readonly apiUrl = 'http://localhost:8080/api/auth/login';
+  private readonly apiUrl = '/api/auth/login';
 
   constructor(
     private http: HttpClient,
@@ -57,7 +57,6 @@ export class Login {
       next: (respuesta) => {
         this.cargando = false;
 
-        // Validar los roles permitidos
         const rolesPermitidos = [
           'ADMIN',
           'DOCENTE',
@@ -70,18 +69,15 @@ export class Login {
           return;
         }
 
-        // Verificar que el servidor haya devuelto un token
         if (!respuesta.token) {
           this.error = 'El servidor no devolvió el token de autenticación.';
           return;
         }
 
-        // Guardar los datos de sesión
         sessionStorage.setItem('usuario', respuesta.username);
         sessionStorage.setItem('rol', respuesta.rol);
         sessionStorage.setItem('token', respuesta.token);
 
-        // Redireccionar según el rol
         switch (respuesta.rol) {
 
           case 'SUPER_ADMIN':

@@ -69,7 +69,7 @@ export class Matriculas implements OnInit {
     this.cursosIds = seleccionado ? [...this.cursosIds, id] : this.cursosIds.filter(c => c !== id);
   }
   yaMatriculado(id: number) {
-    return this.matriculas.some(m => m.alumnoId === this.alumnoId && m.cursoId === id);
+    return this.matriculas.some(m => m.alumnoId === this.alumnoId && m.cursoId === id && m.estado === 'ACTIVA');
   }
   guardar() {
     if (this.guardando) return;

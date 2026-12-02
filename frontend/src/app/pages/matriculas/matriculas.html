@@ -19,7 +19,7 @@
         </select>
         @if (idEditando === null) {
           <fieldset class="cursos"><legend>Cursos</legend>
-            <p>Selecciona uno o varios. Una matrícula cancelada se reactiva desde Editar.</p>
+            <p>Selecciona uno o varios. Seleccionar un curso con matrícula cancelada reactiva la inscripción.</p>
             @for (c of cursos; track c.id) {
               <label class="opcion"><input type="checkbox" [checked]="cursosIds.includes(c.id)"
                 [disabled]="!alumnoId || yaMatriculado(c.id)" (change)="seleccionarCurso(c.id, $any($event.target).checked)">

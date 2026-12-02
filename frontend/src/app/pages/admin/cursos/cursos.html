@@ -1,3 +1,4 @@
+@if (errorCursos) { <p role="alert">{{ errorCursos }}</p> }
 <div class="courses-page">
 
   <header class="page-heading">
@@ -8,12 +9,18 @@
 
       <div>
         <span class="eyebrow">PLATAFORMA ACADÉMICA</span>
-        <h1>{{ rol === 'ADMIN' ? 'Gestión de Cursos' : 'Mis Cursos' }}</h1>
+                <h1>{{ rol === 'ADMIN' ? 'Gestión de Cursos' : 'Mis Cursos' }}</h1>
 
-        <p>{{ rol === 'ADMIN' ? 'Administra los cursos y sus docentes reponsables' :
-        rol === 'DOCENTE'
-        ? 'Consulta los cursos que tienes asignados y sus alumnos matriculados.' :
-        'Consulta los cursos en los que estas inscritos' }} </p>
+        <p>
+          {{
+            rol === 'ADMIN'
+              ? 'Administra los cursos y sus docentes responsables.'
+              : rol === 'DOCENTE'
+                ? 'Consulta los cursos que tienes asignados y sus alumnos matriculados.'
+                : 'Consulta los cursos en los que estás inscrito.'
+          }}
+        </p>
+
       </div>
     </div>
 
@@ -220,7 +227,7 @@
         <button
           type="button"
           class="btn-primary-custom"
-          (click)="guardarCurso()">
+          [disabled]="!cursoTemp.nombre.trim() || !cursoTemp.idDocente" (click)="guardarCurso()">
           <i class="bi bi-check2-circle"></i>
           {{ idEditando ? 'Guardar cambios' : 'Registrar curso' }}
         </button>
@@ -249,7 +256,7 @@
               <th class="id-column">ID</th>
               <th>Nombre del curso</th>
               <th>Docente responsable</th>
-              @if (rol === 'ADMINN') {
+              @if (rol === 'ADMIN') {
                 <th class="actions-column">Acciones</th>
               }
             </tr>
@@ -272,7 +279,7 @@
                 </td>
 
                 <td>
-                  @if (rol === 'ALUMNO'){
+                  @if (rol !== 'ADMIN'){
                     <span class="teacher-name">
                       <i class="bi bi-person-circle"></i>
                       {{ curso.nombreDocente ||'Docente no asignado' }}

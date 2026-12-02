@@ -1,173 +1,134 @@
+
 package com.reinodeloscielos.backend.controller;
 
+import com.reinodeloscielos.backend.dto.AsistenciaLoteRequest;
 import com.reinodeloscielos.backend.dto.AsistenciaResponse;
-import com.reinodeloscielos.backend.entity.*;
-import com.reinodeloscielos.backend.repository.*;
+import com.reinodeloscielos.backend.entity.Asistencia;
+import com.reinodeloscielos.backend.service.AsistenciaService;
 
-import org.springframework.http.HttpStatus;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.Positive;
+
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.Authentication;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
 
 @RestController
+@Validated
 @RequestMapping("/api/asistencias")
 public class AsistenciaController {
 
-    private final AsistenciaRepository asistenciaRepository;
-    private final UsuarioRepository usuarioRepository;
-    private final AlumnoRepository alumnoRepository;
-    private final CursoRepository cursoRepository;
+    private final AsistenciaService asistenciaService;
 
-    public AsistenciaController(
-            AsistenciaRepository asistenciaRepository,
-            UsuarioRepository usuarioRepository,
-            AlumnoRepository alumnoRepository,
-            CursoRepository cursoRepository) {
-        this.asistenciaRepository = asistenciaRepository;
-        this.usuarioRepository = usuarioRepository;
-        this.alumnoRepository = alumnoRepository;
-        this.cursoRepository = cursoRepository;
+    public AsistenciaController(AsistenciaService asistenciaService) {
+        this.asistenciaService = asistenciaService;
     }
 
-    private Usuario obtenerUsuario(Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-        throw new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED, "Debes iniciar sesión");
-        }
-
-        return usuarioRepository.findByUsername(authentication.getName())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Usuario no encontrado"));
-    }
-
-    private AsistenciaResponse convertir(Asistencia asistencia) {
-        Alumno alumno = asistencia.getAlumno();
-        Curso curso = asistencia.getCurso();
-
-        return new AsistenciaResponse(
-                asistencia.getId(),
-                alumno.getId(),
-                alumno.getNombres() + " " + alumno.getApellidos(),
-                curso.getId(),
-                curso.getNombreCurso(),
-                asistencia.getFecha(),
-                asistencia.getEstado().name()
-        );
-    }
-
-    // ALUMNO: consulta únicamente su propio historial.
+    // Consultar las asistencias del alumno autenticado.
     @GetMapping("/mi-asistencia")
-    @Transactional(readOnly = true)
     public List<AsistenciaResponse> miAsistencia(
-        Authentication authentication) {
+            Authentication authentication) {
 
-        Usuario usuario = obtenerUsuario(authentication);
-
-        if (!"ALUMNO".equals(usuario.getRol()) || usuario.getAlumno() == null) {
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN, "Acceso exclusivo para alumnos");
-        }
-
-        return asistenciaRepository
-                .findByAlumnoIdOrderByFechaDesc(usuario.getAlumno().getId())
-                .stream()
-                .map(this::convertir)
-                .toList();
+        return asistenciaService.miAsistencia(authentication);
     }
 
+    // Consultar las asistencias de un alumno.
     @GetMapping("/alumno/{alumnoId}")
-    @Transactional(readOnly = true)
     public List<AsistenciaResponse> asistenciaAlumno(
-        @PathVariable Long alumnoId,
-        Authentication authentication) {
 
-        Usuario usuario = obtenerUsuario(authentication);
+            @PathVariable
+            @Positive(message = "El ID del alumno debe ser positivo")
+            Long alumnoId,
 
-        if (!"ADMIN".equals(usuario.getRol())) {
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN, "Acceso exclusivo para administradores");
-        }
+            Authentication authentication) {
 
-        return asistenciaRepository
-                .findByAlumnoIdOrderByFechaDesc(alumnoId)
-                .stream()
-                .map(this::convertir)
-                .toList();
-        }
-
-        @GetMapping("/admin/todas")
-        @Transactional(readOnly = true)
-        public List<AsistenciaResponse> todasLasAsistencias(
-        Authentication authentication) {
-
-        Usuario usuario = obtenerUsuario(authentication);
-
-        if (!"ADMIN".equals(usuario.getRol())) {
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "Acceso exclusivo para administradores"
+        return asistenciaService.asistenciaAlumno(
+                alumnoId,
+                authentication
         );
-        }
+    }
 
-        return asistenciaRepository.findAllByOrderByFechaDesc()
-        .stream()
-        .map(this::convertir)
-        .toList();
-}
+    // Consultar todas las asistencias (administrador).
+    @GetMapping("/admin/todas")
+    public List<AsistenciaResponse> todasLasAsistencias(
+            Authentication authentication) {
 
-    // DOCENTE: registra asistencia de sus propios cursos.
+        return asistenciaService.todasLasAsistencias(authentication);
+    }
+
+    // Consultar las asistencias de un curso en una fecha.
+    @GetMapping("/curso/{cursoId}")
+    public List<AsistenciaResponse> asistenciaCurso(
+
+            @PathVariable
+            @Positive(message = "El ID del curso debe ser positivo")
+            Long cursoId,
+
+            @RequestParam
+            @NotNull(message = "Debes indicar la fecha")
+            @PastOrPresent(message = "La fecha no puede ser futura")
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate fecha,
+
+            Authentication authentication) {
+
+        return asistenciaService.asistenciaCurso(
+                cursoId,
+                fecha,
+                authentication
+        );
+    }
+
+    // Registrar la asistencia de un alumno.
     @PostMapping("/registrar")
-    @Transactional
     public AsistenciaResponse registrar(
-        @RequestBody RegistrarAsistenciaRequest request,
-        Authentication authentication) {
+            @Valid @RequestBody RegistrarAsistenciaRequest request,
+            Authentication authentication) {
 
-        Usuario usuario = obtenerUsuario(authentication);
+        return asistenciaService.registrar(
+                request.alumnoId(),
+                request.cursoId(),
+                request.fecha(),
+                request.estado(),
+                authentication
+        );
+    }
 
-        if (!"DOCENTE".equals(usuario.getRol()) || usuario.getDocente() == null) {
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN, "Acceso exclusivo para docentes");
-        }
+    // Registrar las asistencias de varios alumnos.
+    @PostMapping("/registrar/lote")
+    public List<AsistenciaResponse> registrarLote(
+            @Valid @RequestBody AsistenciaLoteRequest request,
+            Authentication authentication) {
 
-        Curso curso = cursoRepository.findById(request.cursoId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Curso no encontrado"));
+        return asistenciaService.registrarLote(
+                request,
+                authentication
+        );
+    }
 
-        if (curso.getDocente() == null ||
-                !curso.getDocente().getId().equals(usuario.getDocente().getId())) {
-                throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN, "No tienes asignado este curso");
-        }
-
-        Alumno alumno = alumnoRepository.findById(request.alumnoId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Alumno no encontrado"));
-
-        if (!asistenciaRepository.existsByAlumnoIdAndCursoIdAndFecha(
-                alumno.getId(), curso.getId(), request.fecha())) {
-
-        Asistencia asistencia = new Asistencia();
-        asistencia.setAlumno(alumno);
-        asistencia.setCurso(curso);
-        asistencia.setFecha(request.fecha());
-        asistencia.setEstado(request.estado());
-
-        return convertir(asistenciaRepository.save(asistencia));
-        }
-
-        throw new ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Ya existe una asistencia para este alumno, curso y fecha");
-        }
-
+    // DTO para recibir el registro individual de asistencia.
     public record RegistrarAsistenciaRequest(
-        Long alumnoId,
-        Long cursoId,
-        LocalDate fecha,
-        Asistencia.Estado estado
+
+            @NotNull(message = "Debes indicar el alumno")
+            @Positive(message = "El ID del alumno debe ser positivo")
+            Long alumnoId,
+
+            @NotNull(message = "Debes indicar el curso")
+            @Positive(message = "El ID del curso debe ser positivo")
+            Long cursoId,
+
+            @NotNull(message = "Debes indicar la fecha de asistencia")
+            @PastOrPresent(message = "La fecha no puede ser futura")
+            LocalDate fecha,
+
+            @NotNull(message = "Debes indicar el estado de asistencia")
+            Asistencia.Estado estado
+
     ) {}
 }
