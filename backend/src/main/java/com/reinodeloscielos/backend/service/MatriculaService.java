@@ -29,22 +29,40 @@ public class MatriculaService {
     private final MatriculaRepository matriculas;
     private final AlumnoRepository alumnos;
     private final CursoRepository cursos;
+    private final AuthenticatedUserService authenticatedUserService;
 
     public MatriculaService(
             MatriculaRepository matriculas,
             AlumnoRepository alumnos,
-            CursoRepository cursos) {
+            CursoRepository cursos,
+            AuthenticatedUserService authenticatedUserService) {
 
         this.matriculas = matriculas;
         this.alumnos = alumnos;
         this.cursos = cursos;
+        this.authenticatedUserService = authenticatedUserService;
     }
 
-    // Listar todas las matrículas.
+    // Obtener la institución del usuario autenticado.
+    private Long institucionActual() {
+        try {
+            return authenticatedUserService.obtenerInstitucionId();
+        } catch (IllegalStateException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    e.getMessage()
+            );
+        }
+    }
+
+    // Listar únicamente matrículas de la institución actual.
     @Transactional(readOnly = true)
     public List<MatriculaResponseDto> listar() {
 
-        return matriculas.findAllByOrderByIdDesc()
+        Long institucionId = institucionActual();
+
+        return matriculas
+                .findAllByCurso_Institucion_IdOrderByIdDesc(institucionId)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -66,7 +84,9 @@ public class MatriculaService {
             );
         }
 
-        Alumno alumno = alumno(dto.alumnoId());
+        Long institucionId = institucionActual();
+
+        Alumno alumno = alumno(dto.alumnoId(), institucionId);
 
         // Evitar cursos repetidos en la solicitud.
         Set<Long> ids = new LinkedHashSet<>(dto.cursosIds());
@@ -85,10 +105,15 @@ public class MatriculaService {
             );
         }
 
-        // Verificar que todos los cursos existan.
+        // Buscar cursos únicamente dentro de la institución.
         List<Curso> seleccionados = ids.stream()
-                .map(this::curso)
+                .map(id -> curso(id, institucionId))
                 .toList();
+
+        // Verificar que alumno y cursos pertenezcan a la misma institución.
+        seleccionados.forEach(curso ->
+                validarMismaInstitucion(alumno, curso)
+        );
 
         // Preparar las matrículas.
         List<Matricula> nuevas = seleccionados.stream()
@@ -102,6 +127,13 @@ public class MatriculaService {
                             .orElse(null);
 
                     if (existente != null) {
+
+                        // Comprobar también la institución del alumno
+                        // en una matrícula que ya existía.
+                        validarMismaInstitucion(
+                                existente.getAlumno(),
+                                existente.getCurso()
+                        );
 
                         if (existente.getEstado() == Matricula.Estado.ACTIVA) {
                             throw duplicada();
@@ -149,10 +181,14 @@ public class MatriculaService {
             );
         }
 
-        Matricula matricula = buscar(id);
+        Long institucionId = institucionActual();
 
-        Alumno alumno = alumno(dto.alumnoId());
-        Curso curso = curso(dto.cursoId());
+        Matricula matricula = buscar(id, institucionId);
+
+        Alumno alumno = alumno(dto.alumnoId(), institucionId);
+        Curso curso = curso(dto.cursoId(), institucionId);
+
+        validarMismaInstitucion(alumno, curso);
 
         // Evitar duplicados excluyendo la matrícula actual.
         if (matriculas.existsByAlumnoIdAndCursoIdAndIdNot(
@@ -171,18 +207,20 @@ public class MatriculaService {
         return toDto(matriculas.saveAndFlush(matricula));
     }
 
-    // Cancelar una matrícula.
+    // Cancelar una matrícula de la institución actual.
     public MatriculaResponseDto cancelar(Long id) {
 
-        Matricula matricula = buscar(id);
+        Long institucionId = institucionActual();
+
+        Matricula matricula = buscar(id, institucionId);
 
         matricula.setEstado(Matricula.Estado.CANCELADA);
 
         return toDto(matriculas.saveAndFlush(matricula));
     }
 
-    // Buscar una matrícula por su identificador.
-    private Matricula buscar(Long id) {
+    // Buscar una matrícula por ID e institución.
+    private Matricula buscar(Long id, Long institucionId) {
 
         if (id == null || id <= 0) {
             throw new ResponseStatusException(
@@ -191,22 +229,47 @@ public class MatriculaService {
             );
         }
 
-        return matriculas.findById(id)
+        Matricula matricula = matriculas
+                .findByIdAndCurso_Institucion_Id(id, institucionId)
                 .orElseThrow(() -> noEncontrado("Matrícula"));
+
+        validarMismaInstitucion(
+                matricula.getAlumno(),
+                matricula.getCurso()
+        );
+
+        return matricula;
     }
 
-    // Buscar un alumno por su identificador.
-    private Alumno alumno(Long id) {
+    // Buscar un alumno dentro de la institución actual.
+    private Alumno alumno(Long id, Long institucionId) {
 
-        return alumnos.findById(id)
+        return alumnos.findByIdAndInstitucion_Id(id, institucionId)
                 .orElseThrow(() -> noEncontrado("Alumno"));
     }
 
-    // Buscar un curso por su identificador.
-    private Curso curso(Long id) {
+    // Buscar un curso dentro de la institución actual.
+    private Curso curso(Long id, Long institucionId) {
 
-        return cursos.findById(id)
+        return cursos.findByIdAndInstitucion_Id(id, institucionId)
                 .orElseThrow(() -> noEncontrado("Curso"));
+    }
+
+    // Comprobar que alumno y curso pertenezcan a la misma institución.
+    private void validarMismaInstitucion(Alumno alumno, Curso curso) {
+
+        if (alumno == null
+                || curso == null
+                || alumno.getInstitucion() == null
+                || curso.getInstitucion() == null
+                || !alumno.getInstitucion().getId()
+                        .equals(curso.getInstitucion().getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El alumno y el curso deben pertenecer a la misma institución"
+            );
+        }
     }
 
     // Excepción cuando un recurso no existe.
@@ -242,4 +305,3 @@ public class MatriculaService {
         );
     }
 }
-

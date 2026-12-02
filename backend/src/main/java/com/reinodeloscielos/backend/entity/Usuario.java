@@ -30,6 +30,10 @@ public class Usuario {
     @JoinColumn(name = "docente_id", unique = true)
     private Docente docente;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "institucion_id")
+    private Institucion institucion;
+
     public Usuario() {
     }
 
@@ -98,5 +102,13 @@ public class Usuario {
 
     public void setDocente(Docente docente) {
         this.docente = docente;
+    }
+
+    public Institucion getInstitucion() {
+    return institucion;
+    }
+
+    public void setInstitucion(Institucion institucion) {
+        this.institucion = institucion;
     }
 }

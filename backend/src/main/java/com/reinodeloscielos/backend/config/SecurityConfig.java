@@ -60,6 +60,10 @@ public class SecurityConfig {
                     "/api/auth/login"
                 ).permitAll()
 
+                // Gestión global: exclusivamente SUPER_ADMIN
+                .requestMatchers("/api/super-admin/**")
+                .hasRole("SUPER_ADMIN")
+
                 // Gestión de cuentas: ADMIN
                 .requestMatchers("/api/cuentas/**")
                     .hasRole("ADMIN")

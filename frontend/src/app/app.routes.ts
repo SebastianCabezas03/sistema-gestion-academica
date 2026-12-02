@@ -14,7 +14,8 @@ import { Calificaciones } from './pages/calificaciones/calificaciones';
 import { AsistenciaComponent } from './pages/asistencia/asistencia';
 import { RegistroAsistenciaComponent } from './pages/registro-asistencia/registro-asistencia';
 import { ReporteAsistenciaComponent } from './pages/reporte-asistencia/reporte-asistencia';
-
+import { superAdminGuard } from './guards/super-admin-guard';
+import { SuperAdmin } from './pages/super-admin/super-admin';
 export const routes: Routes = [
   {
     path: '',
@@ -24,6 +25,11 @@ export const routes: Routes = [
   {
     path: 'login',
     component: Login
+  },
+  {
+    path: 'super-admin',
+    component: SuperAdmin,
+    canActivate: [superAdminGuard]
   },
   {
     path: '',

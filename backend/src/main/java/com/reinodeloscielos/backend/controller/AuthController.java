@@ -28,109 +28,101 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 public class AuthController {
 
-    private final AuthenticationManager authenticationManager;
-    private final UsuarioRepository usuarioRepository;
-    private final JwtService jwtService;
+private final AuthenticationManager authenticationManager;
+private final UsuarioRepository usuarioRepository;
+private final JwtService jwtService;
 
-    public AuthController(
-            AuthenticationManager authenticationManager,
-            UsuarioRepository usuarioRepository,
-            JwtService jwtService) {
+public AuthController(
+        AuthenticationManager authenticationManager,
+        UsuarioRepository usuarioRepository,
+        JwtService jwtService) {
 
         this.authenticationManager = authenticationManager;
         this.usuarioRepository = usuarioRepository;
         this.jwtService = jwtService;
-    }
+}
 
-    @PostMapping("/login")
-    public ResponseEntity<?> login(
-            @Valid @RequestBody LoginRequest request) {
+@PostMapping("/login")
+public ResponseEntity<?> login(
+        @Valid @RequestBody LoginRequest request) {
 
-        // Validar longitud máxima de contraseña para BCrypt.
         if (!request.tieneLongitudValida()) {
-            return ResponseEntity
-                    .badRequest()
-                    .body(Map.of(
-                            "mensaje",
-                            "La contraseña supera la longitud máxima permitida"
-                    ));
+        return ResponseEntity
+                .badRequest()
+                .body(Map.of(
+                        "mensaje",
+                        "La contraseña supera la longitud máxima permitida"
+                ));
         }
 
         try {
+        String username = request.username()
+                .trim()
+                .toLowerCase(Locale.ROOT);
 
-            // Normalizar nombre de usuario.
-            String username = request.username()
-                    .trim()
-                    .toLowerCase(Locale.ROOT);
+        Authentication authentication =
+                authenticationManager.authenticate(
+                        new UsernamePasswordAuthenticationToken(
+                                username,
+                                request.password()
+                        )
+                );
 
-            // Autenticar credenciales.
-            Authentication authentication =
-                    authenticationManager.authenticate(
-                            new UsernamePasswordAuthenticationToken(
-                                    username,
-                                    request.password()
-                            )
-                    );
+        Usuario usuario = usuarioRepository
+                .findByUsername(authentication.getName())
+                .orElseThrow(() -> new IllegalStateException(
+                        "No se encontró el usuario autenticado"
+                ));
 
-            // Recuperar información del usuario autenticado.
-            Usuario usuario = usuarioRepository
-                    .findByUsername(authentication.getName())
-                    .orElseThrow(() -> new IllegalStateException(
-                            "No se encontró el usuario autenticado"
-                    ));
+        String token = jwtService.generarToken(
+                usuario.getUsername(),
+                usuario.getRol()
+        );
 
-            // Generar token JWT.
-            String token = jwtService.generarToken(
-                    usuario.getUsername(),
-                    usuario.getRol()
-            );
-
-            // Responder al frontend.
-            return ResponseEntity.ok(
-                    Map.of(
-                            "mensaje", "Inicio de sesión correcto",
-                            "username", usuario.getUsername(),
-                            "rol", usuario.getRol(),
-                            "token", token
-                    )
-            );
+        return ResponseEntity.ok(
+                Map.of(
+                        "mensaje", "Inicio de sesión correcto",
+                        "username", usuario.getUsername(),
+                        "rol", usuario.getRol(),
+                        "token", token
+                )
+        );
 
         } catch (AuthenticationException e) {
-
-            return ResponseEntity
-                    .status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of(
-                            "mensaje",
-                            "Usuario o contraseña incorrectos"
-                    ));
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of(
+                        "mensaje",
+                        "Usuario o contraseña incorrectos"
+                ));
         }
-    }
+}
 
-    public record LoginRequest(
+public record LoginRequest(
 
-            @NotBlank(message = "El nombre de usuario es obligatorio")
-            @Size(
-                    min = 4,
-                    max = 100,
-                    message = "El nombre de usuario debe tener entre 4 y 100 caracteres"
-            )
-            @Pattern(
-                    regexp = "^[a-zA-Z0-9._-]+$",
-                    message = "El usuario solo puede contener letras, números, puntos, guiones y guiones bajos"
-            )
-            String username,
+        @NotBlank(message = "El nombre de usuario es obligatorio")
+        @Size(
+                min = 4,
+                max = 100,
+                message = "El nombre de usuario debe tener entre 4 y 100 caracteres"
+        )
+        @Pattern(
+                regexp = "^[a-zA-Z0-9._-]+$",
+                message = "El usuario solo puede contener letras, números, puntos, guiones y guiones bajos"
+        )
+        String username,
 
-            @NotBlank(message = "La contraseña es obligatoria")
-            @Size(
-                    min = 8,
-                    message = "La contraseña debe tener al menos 8 caracteres"
-            )
-            String password
+        @NotBlank(message = "La contraseña es obligatoria")
+        @Size(
+                min = 8,
+                message = "La contraseña debe tener al menos 8 caracteres"
+        )
+        String password
 
-    ) {
+) {
         public boolean tieneLongitudValida() {
-            return password != null &&
-                    password.getBytes(StandardCharsets.UTF_8).length <= 72;
+        return password != null &&
+                password.getBytes(StandardCharsets.UTF_8).length <= 72;
         }
-    }
+}
 }

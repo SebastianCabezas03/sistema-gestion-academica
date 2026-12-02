@@ -2,7 +2,6 @@
 package com.reinodeloscielos.backend.entity;
 
 import jakarta.persistence.*;
-
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -28,12 +27,16 @@ public class Alumno {
     @NotBlank(message = "El correo es obligatorio")
     @Email(message = "El correo no tiene un formato válido")
     @Size(max = 150, message = "El correo no puede superar los 150 caracteres")
-    @Column(nullable = false, unique = true, length = 150)
+    @Column(length = 150, unique = true, nullable = false)
     private String correo;
 
     @Size(max = 20, message = "El teléfono no puede superar los 20 caracteres")
     @Column(length = 20)
     private String telefono;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "institucion_id")
+    private Institucion institucion;
 
     public Alumno() {
     }
@@ -76,5 +79,13 @@ public class Alumno {
 
     public void setTelefono(String telefono) {
         this.telefono = telefono;
+    }
+
+    public Institucion getInstitucion() {
+        return institucion;
+    }
+
+    public void setInstitucion(Institucion institucion) {
+        this.institucion = institucion;
     }
 }

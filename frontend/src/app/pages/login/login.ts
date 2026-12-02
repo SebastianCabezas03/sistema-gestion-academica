@@ -1,3 +1,4 @@
+
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -12,15 +13,12 @@ import { Router } from '@angular/router';
   styleUrl: './login.css'
 })
 export class Login {
+
   username = '';
   password = '';
   mostrarPassword = false;
   cargando = false;
   error = '';
-
-  alternarPassword(): void {
-  this.mostrarPassword = !this.mostrarPassword;
-}
 
   private readonly apiUrl = '/api/auth/login';
 
@@ -28,6 +26,10 @@ export class Login {
     private http: HttpClient,
     private router: Router
   ) {}
+
+  alternarPassword(): void {
+    this.mostrarPassword = !this.mostrarPassword;
+  }
 
   iniciarSesion(): void {
     this.error = '';
@@ -51,11 +53,19 @@ export class Login {
         password: this.password
       }
     ).subscribe({
+
       next: (respuesta) => {
         this.cargando = false;
 
-        if (!['ADMIN', 'DOCENTE', 'ALUMNO'].includes(respuesta.rol)) {
-          this.error = 'Usuario o contraseña incorrectos.';
+        const rolesPermitidos = [
+          'ADMIN',
+          'DOCENTE',
+          'ALUMNO',
+          'SUPER_ADMIN'
+        ];
+
+        if (!rolesPermitidos.includes(respuesta.rol)) {
+          this.error = 'Rol de usuario no reconocido.';
           return;
         }
 
@@ -68,12 +78,27 @@ export class Login {
         sessionStorage.setItem('rol', respuesta.rol);
         sessionStorage.setItem('token', respuesta.token);
 
-        if (respuesta.rol === 'ADMIN') {
-          this.router.navigate(['/inicio']);
-        } else {
-          this.router.navigate(['/mi-perfil']);
+        switch (respuesta.rol) {
+
+          case 'SUPER_ADMIN':
+            this.router.navigate(['/super-admin']);
+            break;
+
+          case 'ADMIN':
+            this.router.navigate(['/inicio']);
+            break;
+
+          case 'DOCENTE':
+          case 'ALUMNO':
+            this.router.navigate(['/mi-perfil']);
+            break;
+
+          default:
+            this.error = 'No se pudo determinar el acceso del usuario.';
+            sessionStorage.clear();
         }
       },
+
       error: (err) => {
         this.cargando = false;
 
@@ -82,6 +107,8 @@ export class Login {
         } else {
           this.error = 'No se pudo conectar con el servidor. Verifica que el backend esté iniciado.';
         }
+
+        console.error('Error en el inicio de sesión:', err);
       }
     });
   }

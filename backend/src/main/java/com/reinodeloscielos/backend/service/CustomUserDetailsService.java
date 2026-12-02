@@ -15,15 +15,15 @@ import java.util.Locale;
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
-    private final UsuarioRepository usuarioRepository;
+private final UsuarioRepository usuarioRepository;
 
-    public CustomUserDetailsService(UsuarioRepository usuarioRepository) {
+public CustomUserDetailsService(UsuarioRepository usuarioRepository) {
         this.usuarioRepository = usuarioRepository;
-    }
+}
 
-    @Override
-    public UserDetails loadUserByUsername(String username)
-            throws UsernameNotFoundException {
+@Override
+public UserDetails loadUserByUsername(String username)
+        throws UsernameNotFoundException {
 
         if (username == null || username.isBlank()) {
             throw new UsernameNotFoundException(
@@ -45,6 +45,6 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .password(usuario.getPassword())
                 .roles(usuario.getRol())
                 .build();
-    }
+}
 }
 

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 @Service
+@Transactional
 public class AsistenciaServiceImpl implements AsistenciaService {
 
     private final AsistenciaRepository asistenciaRepository;
@@ -42,9 +43,16 @@ public class AsistenciaServiceImpl implements AsistenciaService {
         this.matriculaRepository = matriculaRepository;
     }
 
+    // ==========================================
+    // AUTENTICACIÓN Y VALIDACIONES GENERALES
+    // ==========================================
+
     private Usuario obtenerUsuario(Authentication authentication) {
 
-        if (authentication == null || !authentication.isAuthenticated()) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getPrincipal())) {
+
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Debes iniciar sesión"
@@ -68,6 +76,51 @@ public class AsistenciaServiceImpl implements AsistenciaService {
         }
     }
 
+    // Obtener institución del usuario autenticado.
+    private Long obtenerInstitucionId(Usuario usuario) {
+
+        if (usuario.getInstitucion() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El usuario no tiene una institución asignada"
+            );
+        }
+
+        if ("SUPER_ADMIN".equals(usuario.getRol())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "SUPER_ADMIN no puede utilizar este servicio académico"
+            );
+        }
+
+        return usuario.getInstitucion().getId();
+    }
+
+    // Verificar que un alumno y un curso pertenezcan
+    // a la misma institución.
+    private void validarMismaInstitucion(
+            Alumno alumno,
+            Curso curso,
+            Long institucionId) {
+
+        if (alumno == null
+                || curso == null
+                || alumno.getInstitucion() == null
+                || curso.getInstitucion() == null
+                || !institucionId.equals(alumno.getInstitucion().getId())
+                || !institucionId.equals(curso.getInstitucion().getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El alumno y el curso deben pertenecer a tu institución"
+            );
+        }
+    }
+
+    // ==========================================
+    // CONVERSIÓN A DTO
+    // ==========================================
+
     private AsistenciaResponse convertir(Asistencia asistencia) {
 
         Alumno alumno = asistencia.getAlumno();
@@ -84,6 +137,10 @@ public class AsistenciaServiceImpl implements AsistenciaService {
         );
     }
 
+    // ==========================================
+    // ASISTENCIAS DEL ALUMNO AUTENTICADO
+    // ==========================================
+
     @Override
     @Transactional(readOnly = true)
     public List<AsistenciaResponse> miAsistencia(
@@ -92,6 +149,8 @@ public class AsistenciaServiceImpl implements AsistenciaService {
         Usuario usuario = obtenerUsuario(authentication);
         validarRol(usuario, "ALUMNO");
 
+        Long institucionId = obtenerInstitucionId(usuario);
+
         if (usuario.getAlumno() == null) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -99,12 +158,37 @@ public class AsistenciaServiceImpl implements AsistenciaService {
             );
         }
 
+        Alumno alumno = usuario.getAlumno();
+
+        if (alumno.getInstitucion() == null
+                || !institucionId.equals(alumno.getInstitucion().getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El alumno no pertenece a la institución del usuario"
+            );
+        }
+
         return asistenciaRepository
-                .findByAlumnoIdOrderByFechaDesc(usuario.getAlumno().getId())
+                .findByAlumnoIdAndAlumno_Institucion_IdOrderByFechaDesc(
+                        alumno.getId(),
+                        institucionId
+                )
                 .stream()
+                .filter(asistencia ->
+                        asistencia.getCurso().getInstitucion() != null
+                        && institucionId.equals(
+                                asistencia.getCurso()
+                                        .getInstitucion().getId()
+                        )
+                )
                 .map(this::convertir)
                 .toList();
     }
+
+    // ==========================================
+    // ASISTENCIAS DE UN ALUMNO (ADMIN)
+    // ==========================================
 
     @Override
     @Transactional(readOnly = true)
@@ -115,6 +199,8 @@ public class AsistenciaServiceImpl implements AsistenciaService {
         Usuario usuario = obtenerUsuario(authentication);
         validarRol(usuario, "ADMIN");
 
+        Long institucionId = obtenerInstitucionId(usuario);
+
         if (alumnoId == null || alumnoId <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -122,19 +208,34 @@ public class AsistenciaServiceImpl implements AsistenciaService {
             );
         }
 
-        if (!alumnoRepository.existsById(alumnoId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Alumno no encontrado"
-            );
-        }
+        alumnoRepository.findByIdAndInstitucion_Id(
+                alumnoId,
+                institucionId
+        ).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Alumno no encontrado"
+        ));
 
         return asistenciaRepository
-                .findByAlumnoIdOrderByFechaDesc(alumnoId)
+                .findByAlumnoIdAndAlumno_Institucion_IdOrderByFechaDesc(
+                        alumnoId,
+                        institucionId
+                )
                 .stream()
+                .filter(asistencia ->
+                        asistencia.getCurso().getInstitucion() != null
+                        && institucionId.equals(
+                                asistencia.getCurso()
+                                        .getInstitucion().getId()
+                        )
+                )
                 .map(this::convertir)
                 .toList();
     }
+
+    // ==========================================
+    // TODAS LAS ASISTENCIAS DE LA INSTITUCIÓN
+    // ==========================================
 
     @Override
     @Transactional(readOnly = true)
@@ -144,11 +245,25 @@ public class AsistenciaServiceImpl implements AsistenciaService {
         Usuario usuario = obtenerUsuario(authentication);
         validarRol(usuario, "ADMIN");
 
-        return asistenciaRepository.findAllByOrderByFechaDesc()
+        Long institucionId = obtenerInstitucionId(usuario);
+
+        return asistenciaRepository
+                .findAllByCurso_Institucion_IdOrderByFechaDesc(institucionId)
                 .stream()
+                .filter(asistencia ->
+                        asistencia.getAlumno().getInstitucion() != null
+                        && institucionId.equals(
+                                asistencia.getAlumno()
+                                        .getInstitucion().getId()
+                        )
+                )
                 .map(this::convertir)
                 .toList();
     }
+
+    // ==========================================
+    // ASISTENCIAS DE UN CURSO
+    // ==========================================
 
     @Override
     @Transactional(readOnly = true)
@@ -168,6 +283,8 @@ public class AsistenciaServiceImpl implements AsistenciaService {
             );
         }
 
+        Long institucionId = obtenerInstitucionId(usuario);
+
         if (cursoId == null || cursoId <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -177,25 +294,38 @@ public class AsistenciaServiceImpl implements AsistenciaService {
 
         validarFechaAsistencia(fecha);
 
-        Curso curso = cursoRepository.findById(cursoId)
+        Curso curso = cursoRepository
+                .findByIdAndInstitucion_Id(cursoId, institucionId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Curso no encontrado"
                 ));
 
         if ("DOCENTE".equals(usuario.getRol())) {
-            validarCursoDocente(curso, usuario);
+            validarCursoDocente(curso, usuario, institucionId);
         }
 
         return asistenciaRepository
-                .findByCursoIdAndFechaOrderByAlumnoApellidosAsc(
+                .findByCursoIdAndCurso_Institucion_IdAndFechaOrderByAlumnoApellidosAsc(
                         cursoId,
+                        institucionId,
                         fecha
                 )
                 .stream()
+                .filter(asistencia ->
+                        asistencia.getAlumno().getInstitucion() != null
+                        && institucionId.equals(
+                                asistencia.getAlumno()
+                                        .getInstitucion().getId()
+                        )
+                )
                 .map(this::convertir)
                 .toList();
     }
+
+    // ==========================================
+    // REGISTRO INDIVIDUAL
+    // ==========================================
 
     @Override
     @Transactional
@@ -208,6 +338,8 @@ public class AsistenciaServiceImpl implements AsistenciaService {
 
         Usuario usuario = obtenerUsuario(authentication);
         validarRol(usuario, "DOCENTE");
+
+        Long institucionId = obtenerInstitucionId(usuario);
 
         if (usuario.getDocente() == null) {
             throw new ResponseStatusException(
@@ -228,19 +360,23 @@ public class AsistenciaServiceImpl implements AsistenciaService {
 
         validarFechaAsistencia(fecha);
 
-        Curso curso = cursoRepository.findById(cursoId)
+        Curso curso = cursoRepository
+                .findByIdAndInstitucion_Id(cursoId, institucionId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Curso no encontrado"
                 ));
 
-        validarCursoDocente(curso, usuario);
+        validarCursoDocente(curso, usuario, institucionId);
 
-        Alumno alumno = alumnoRepository.findById(alumnoId)
+        Alumno alumno = alumnoRepository
+                .findByIdAndInstitucion_Id(alumnoId, institucionId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Alumno no encontrado"
                 ));
+
+        validarMismaInstitucion(alumno, curso, institucionId);
 
         validarMatriculaActiva(alumnoId, cursoId);
 
@@ -262,6 +398,10 @@ public class AsistenciaServiceImpl implements AsistenciaService {
         return convertir(asistenciaRepository.save(asistencia));
     }
 
+    // ==========================================
+    // REGISTRO MASIVO
+    // ==========================================
+
     @Override
     @Transactional
     public List<AsistenciaResponse> registrarLote(
@@ -270,6 +410,8 @@ public class AsistenciaServiceImpl implements AsistenciaService {
 
         Usuario usuario = obtenerUsuario(authentication);
         validarRol(usuario, "DOCENTE");
+
+        Long institucionId = obtenerInstitucionId(usuario);
 
         if (usuario.getDocente() == null) {
             throw new ResponseStatusException(
@@ -292,13 +434,17 @@ public class AsistenciaServiceImpl implements AsistenciaService {
 
         validarFechaAsistencia(request.fecha());
 
-        Curso curso = cursoRepository.findById(request.cursoId())
+        Curso curso = cursoRepository
+                .findByIdAndInstitucion_Id(
+                        request.cursoId(),
+                        institucionId
+                )
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Curso no encontrado"
                 ));
 
-        validarCursoDocente(curso, usuario);
+        validarCursoDocente(curso, usuario, institucionId);
 
         Set<Long> alumnosProcesados = new HashSet<>();
         List<Asistencia> nuevasAsistencias = new ArrayList<>();
@@ -325,16 +471,21 @@ public class AsistenciaServiceImpl implements AsistenciaService {
                 );
             }
 
-            Alumno alumno = alumnoRepository.findById(alumnoId)
+            Alumno alumno = alumnoRepository
+                    .findByIdAndInstitucion_Id(alumnoId, institucionId)
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatus.NOT_FOUND,
                             "No se encontró el alumno con ID " + alumnoId
                     ));
 
+            validarMismaInstitucion(alumno, curso, institucionId);
+
             validarMatriculaActiva(alumnoId, request.cursoId());
 
             if (asistenciaRepository.existsByAlumnoIdAndCursoIdAndFecha(
-                    alumnoId, request.cursoId(), request.fecha())) {
+                    alumnoId,
+                    request.cursoId(),
+                    request.fecha())) {
 
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
@@ -358,21 +509,36 @@ public class AsistenciaServiceImpl implements AsistenciaService {
                 .toList();
     }
 
-    private void validarCursoDocente(Curso curso, Usuario usuario) {
+    // ==========================================
+    // VALIDACIONES DE DOCENTE Y MATRÍCULA
+    // ==========================================
+
+    private void validarCursoDocente(
+            Curso curso,
+            Usuario usuario,
+            Long institucionId) {
 
         if (usuario.getDocente() == null
+                || usuario.getDocente().getInstitucion() == null
+                || !institucionId.equals(
+                        usuario.getDocente().getInstitucion().getId())
+                || curso.getInstitucion() == null
+                || !institucionId.equals(
+                        curso.getInstitucion().getId())
                 || curso.getDocente() == null
                 || !curso.getDocente().getId()
                         .equals(usuario.getDocente().getId())) {
 
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "No tienes asignado este curso"
+                    "No tienes asignado este curso o no pertenece a tu institución"
             );
         }
     }
 
-    private void validarMatriculaActiva(Long alumnoId, Long cursoId) {
+    private void validarMatriculaActiva(
+            Long alumnoId,
+            Long cursoId) {
 
         boolean matriculaActiva =
                 matriculaRepository.existsByAlumnoIdAndCursoIdAndEstado(
@@ -388,6 +554,10 @@ public class AsistenciaServiceImpl implements AsistenciaService {
             );
         }
     }
+
+    // ==========================================
+    // VALIDACIÓN DE FECHAS
+    // ==========================================
 
     private void validarFechaAsistencia(LocalDate fecha) {
 
