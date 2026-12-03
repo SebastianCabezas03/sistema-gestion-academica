@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 @Entity
-@Table(name = "docentes")
+@Table(name = "docente")
 public class Docente {
 
     @Id

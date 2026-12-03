@@ -12,57 +12,96 @@ import java.util.Optional;
 public interface CalificacionRepository
         extends JpaRepository<Calificacion, Long> {
 
-    @EntityGraph(attributePaths = {
-            "alumno",
-            "evaluacion",
-            "evaluacion.curso"
-    })
-    List<Calificacion> findByEvaluacionIdOrderByAlumnoApellidosAsc(
-            Long evaluacionId
-    );
+@EntityGraph(attributePaths = {
+        "alumno",
+        "evaluacion",
+        "evaluacion.curso"
+})
+List<Calificacion> findByEvaluacionIdOrderByAlumnoApellidosAsc(
+        Long evaluacionId
+);
 
-    @EntityGraph(attributePaths = {
-            "alumno",
-            "evaluacion",
-            "evaluacion.curso"
-    })
-    List<Calificacion> findByAlumnoIdOrderByEvaluacionFechaDesc(
-            Long alumnoId
-    );
+@EntityGraph(attributePaths = {
+        "alumno",
+        "evaluacion",
+        "evaluacion.curso"
+})
+List<Calificacion> findByEvaluacionIdAndEvaluacion_Curso_Institucion_IdOrderByAlumnoApellidosAsc(
+        Long evaluacionId,
+        Long institucionId
+);
 
-    @EntityGraph(attributePaths = {
-            "alumno",
-            "evaluacion",
-            "evaluacion.curso"
-    })
-    Optional<Calificacion> findByIdAndEvaluacionCursoId(
-            Long id,
-            Long cursoId
-    );
+@EntityGraph(attributePaths = {
+        "alumno",
+        "evaluacion",
+        "evaluacion.curso"
+})
+List<Calificacion> findByAlumnoIdOrderByEvaluacionFechaDesc(
+        Long alumnoId
+);
 
-    boolean existsByAlumnoIdAndEvaluacionId(
-            Long alumnoId,
-            Long evaluacionId
-    );
+@EntityGraph(attributePaths = {
+        "alumno",
+        "evaluacion",
+        "evaluacion.curso"
+})
+List<Calificacion> findByAlumnoIdAndAlumno_Institucion_IdOrderByEvaluacionFechaDesc(
+        Long alumnoId,
+        Long institucionId
+);
 
-    @EntityGraph(attributePaths = {
-            "alumno",
-            "evaluacion",
-            "evaluacion.curso"
-    })
-    List<Calificacion> findByAlumnoIdAndEvaluacionCursoIdOrderByEvaluacionFechaDesc(
-            Long alumnoId,
-            Long cursoId
-    );
+@EntityGraph(attributePaths = {
+        "alumno",
+        "evaluacion",
+        "evaluacion.curso"
+})
+Optional<Calificacion> findByIdAndEvaluacion_Curso_Id(
+        Long id,
+        Long cursoId
+);
 
-    boolean existsByEvaluacionId(Long evaluacionId);
+@EntityGraph(attributePaths = {
+        "alumno",
+        "evaluacion",
+        "evaluacion.curso"
+})
+Optional<Calificacion> findByIdAndEvaluacion_Curso_Institucion_Id(
+        Long id,
+        Long institucionId
+);
+
+boolean existsByAlumnoIdAndEvaluacionId(
+        Long alumnoId,
+        Long evaluacionId
+);
+
+boolean existsByAlumnoIdAndEvaluacionIdAndAlumno_Institucion_IdAndEvaluacion_Curso_Institucion_Id(
+        Long alumnoId,
+        Long evaluacionId,
+        Long alumnoInstitucionId,
+        Long cursoInstitucionId
+);
+
+@EntityGraph(attributePaths = {
+        "alumno",
+        "evaluacion",
+        "evaluacion.curso"
+})
+List<Calificacion> findByAlumnoIdAndEvaluacion_Curso_IdOrderByEvaluacionFechaDesc(
+        Long alumnoId,
+        Long cursoId
+);
+
+boolean existsByEvaluacionId(Long evaluacionId);
 
     // Obtener todas las calificaciones con sus relaciones
-    @Override
-    @EntityGraph(attributePaths = {
-            "alumno",
-            "evaluacion",
-            "evaluacion.curso"
-    })
-    List<Calificacion> findAll();
+@Override
+@EntityGraph(attributePaths = {
+        "alumno",
+        "evaluacion",
+        "evaluacion.curso"
+})
+List<Calificacion> findAll();
+
+
 }

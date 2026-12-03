@@ -16,7 +16,6 @@ import com.reinodeloscielos.backend.repository.AlumnoRepository;
 import com.reinodeloscielos.backend.repository.CalificacionRepository;
 import com.reinodeloscielos.backend.repository.EvaluacionRepository;
 import com.reinodeloscielos.backend.repository.MatriculaRepository;
-import com.reinodeloscielos.backend.repository.UsuarioRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -33,20 +32,20 @@ public class CalificacionService {
     private final EvaluacionRepository evaluacionRepository;
     private final AlumnoRepository alumnoRepository;
     private final MatriculaRepository matriculaRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final AuthenticatedUserService authenticatedUserService;
 
     public CalificacionService(
             CalificacionRepository calificacionRepository,
             EvaluacionRepository evaluacionRepository,
             AlumnoRepository alumnoRepository,
             MatriculaRepository matriculaRepository,
-            UsuarioRepository usuarioRepository) {
+            AuthenticatedUserService authenticatedUserService) {
 
         this.calificacionRepository = calificacionRepository;
         this.evaluacionRepository = evaluacionRepository;
         this.alumnoRepository = alumnoRepository;
         this.matriculaRepository = matriculaRepository;
-        this.usuarioRepository = usuarioRepository;
+        this.authenticatedUserService = authenticatedUserService;
     }
 
     // Registrar una calificación
@@ -55,13 +54,23 @@ public class CalificacionService {
             CalificacionRequest request,
             Authentication authentication) {
 
-        Evaluacion evaluacion = obtenerEvaluacion(request.evaluacionId());
+        Usuario usuario = obtenerUsuario(authentication);
+        Long institucionId = obtenerInstitucionId(usuario);
+
+        Evaluacion evaluacion = obtenerEvaluacion(
+                request.evaluacionId(),
+                institucionId
+        );
 
         Curso curso = evaluacion.getCurso();
 
-        validarAccesoCurso(curso, authentication);
+        validarAccesoCurso(curso, usuario);
 
-        Alumno alumno = alumnoRepository.findById(request.alumnoId())
+        Alumno alumno = alumnoRepository
+                .findByIdAndInstitucion_Id(
+                        request.alumnoId(),
+                        institucionId
+                )
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Alumno no encontrado"
@@ -82,10 +91,14 @@ public class CalificacionService {
             );
         }
 
-        // Evitar registrar dos notas para la misma evaluación y alumno
-        if (calificacionRepository.existsByAlumnoIdAndEvaluacionId(
-                alumno.getId(),
-                evaluacion.getId())) {
+        // Evitar calificaciones duplicadas dentro de la institución
+        if (calificacionRepository
+                .existsByAlumnoIdAndEvaluacionIdAndAlumno_Institucion_IdAndEvaluacion_Curso_Institucion_Id(
+                        alumno.getId(),
+                        evaluacion.getId(),
+                        institucionId,
+                        institucionId
+                )) {
 
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -107,12 +120,21 @@ public class CalificacionService {
             Long evaluacionId,
             Authentication authentication) {
 
-        Evaluacion evaluacion = obtenerEvaluacion(evaluacionId);
+        Usuario usuario = obtenerUsuario(authentication);
+        Long institucionId = obtenerInstitucionId(usuario);
 
-        validarAccesoCurso(evaluacion.getCurso(), authentication);
+        Evaluacion evaluacion = obtenerEvaluacion(
+                evaluacionId,
+                institucionId
+        );
+
+        validarAccesoCurso(evaluacion.getCurso(), usuario);
 
         return calificacionRepository
-                .findByEvaluacionIdOrderByAlumnoApellidosAsc(evaluacionId)
+                .findByEvaluacionIdAndEvaluacion_Curso_Institucion_IdOrderByAlumnoApellidosAsc(
+                        evaluacionId,
+                        institucionId
+                )
                 .stream()
                 .map(this::convertirAResponse)
                 .toList();
@@ -125,8 +147,14 @@ public class CalificacionService {
             CalificacionNotaRequest request,
             Authentication authentication) {
 
+        Usuario usuario = obtenerUsuario(authentication);
+        Long institucionId = obtenerInstitucionId(usuario);
+
         Calificacion calificacion = calificacionRepository
-                .findById(calificacionId)
+                .findByIdAndEvaluacion_Curso_Institucion_Id(
+                        calificacionId,
+                        institucionId
+                )
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Calificación no encontrada"
@@ -134,8 +162,18 @@ public class CalificacionService {
 
         validarAccesoCurso(
                 calificacion.getEvaluacion().getCurso(),
-                authentication
+                usuario
         );
+
+        if (calificacion.getAlumno().getInstitucion() == null
+                || !institucionId.equals(
+                        calificacion.getAlumno().getInstitucion().getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El alumno no pertenece a tu institución"
+            );
+        }
 
         calificacion.setNota(request.nota());
 
@@ -148,8 +186,14 @@ public class CalificacionService {
             Long calificacionId,
             Authentication authentication) {
 
+        Usuario usuario = obtenerUsuario(authentication);
+        Long institucionId = obtenerInstitucionId(usuario);
+
         Calificacion calificacion = calificacionRepository
-                .findById(calificacionId)
+                .findByIdAndEvaluacion_Curso_Institucion_Id(
+                        calificacionId,
+                        institucionId
+                )
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Calificación no encontrada"
@@ -157,8 +201,18 @@ public class CalificacionService {
 
         validarAccesoCurso(
                 calificacion.getEvaluacion().getCurso(),
-                authentication
+                usuario
         );
+
+        if (calificacion.getAlumno().getInstitucion() == null
+                || !institucionId.equals(
+                        calificacion.getAlumno().getInstitucion().getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El alumno no pertenece a tu institución"
+            );
+        }
 
         calificacionRepository.delete(calificacion);
     }
@@ -184,19 +238,47 @@ public class CalificacionService {
             );
         }
 
+        Long institucionId = obtenerInstitucionId(usuario);
+
+        if (usuario.getAlumno().getInstitucion() == null
+                || !institucionId.equals(
+                        usuario.getAlumno().getInstitucion().getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El alumno no pertenece a tu institución"
+            );
+        }
+
         return calificacionRepository
-                .findByAlumnoIdOrderByEvaluacionFechaDesc(
-                        usuario.getAlumno().getId()
+                .findByAlumnoIdAndAlumno_Institucion_IdOrderByEvaluacionFechaDesc(
+                        usuario.getAlumno().getId(),
+                        institucionId
                 )
                 .stream()
+                // Comprobar también la institución del curso
+                .filter(calificacion ->
+                        calificacion.getEvaluacion().getCurso()
+                                .getInstitucion() != null
+                        && institucionId.equals(
+                                calificacion.getEvaluacion().getCurso()
+                                        .getInstitucion().getId()
+                        )
+                )
                 .map(this::convertirAResponse)
                 .toList();
     }
 
-    // Obtener una evaluación
-    private Evaluacion obtenerEvaluacion(Long evaluacionId) {
+    // Obtener una evaluación dentro de la institución
+    private Evaluacion obtenerEvaluacion(
+            Long evaluacionId,
+            Long institucionId) {
 
-        return evaluacionRepository.findById(evaluacionId)
+        return evaluacionRepository
+                .findByIdAndCurso_Institucion_Id(
+                        evaluacionId,
+                        institucionId
+                )
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Evaluación no encontrada"
@@ -213,28 +295,51 @@ public class CalificacionService {
             );
         }
 
-        return usuarioRepository.findByUsername(authentication.getName())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Usuario no encontrado"
-                ));
+        try {
+            return authenticatedUserService.obtenerUsuarioActual();
+        } catch (IllegalStateException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    e.getMessage()
+            );
+        }
+    }
+
+    // Obtener institución del usuario
+    private Long obtenerInstitucionId(Usuario usuario) {
+
+        if (usuario.getInstitucion() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El usuario no tiene una institución asignada"
+            );
+        }
+
+        return usuario.getInstitucion().getId();
     }
 
     // Validar permisos sobre el curso
-    private void validarAccesoCurso(
-            Curso curso,
-            Authentication authentication) {
-
-        Usuario usuario = obtenerUsuario(authentication);
+    private void validarAccesoCurso(Curso curso, Usuario usuario) {
 
         String rol = usuario.getRol();
 
-        // ADMIN puede gestionar cualquier curso
-        if ("ADMIN".equals(rol)) {
-            return;
+        if (!"ADMIN".equals(rol) && !"DOCENTE".equals(rol)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "No tienes permisos para gestionar calificaciones"
+            );
         }
 
-        // DOCENTE solamente puede gestionar sus cursos
+        if (curso.getInstitucion() == null
+                || !curso.getInstitucion().getId()
+                        .equals(usuario.getInstitucion().getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El curso no pertenece a tu institución"
+            );
+        }
+
         if ("DOCENTE".equals(rol)) {
 
             if (usuario.getDocente() == null
@@ -247,14 +352,7 @@ public class CalificacionService {
                         "No tienes permiso para gestionar este curso"
                 );
             }
-
-            return;
         }
-
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "No tienes permisos para gestionar calificaciones"
-        );
     }
 
     // Convertir entidad a DTO

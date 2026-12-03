@@ -9,7 +9,6 @@ import com.reinodeloscielos.backend.entity.Usuario;
 import com.reinodeloscielos.backend.repository.CalificacionRepository;
 import com.reinodeloscielos.backend.repository.CursoRepository;
 import com.reinodeloscielos.backend.repository.EvaluacionRepository;
-import com.reinodeloscielos.backend.repository.UsuarioRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -25,18 +24,18 @@ public class EvaluacionService {
     private final EvaluacionRepository evaluacionRepository;
     private final CalificacionRepository calificacionRepository;
     private final CursoRepository cursoRepository;
-    private final UsuarioRepository usuarioRepository;
+    private final AuthenticatedUserService authenticatedUserService;
 
     public EvaluacionService(
             EvaluacionRepository evaluacionRepository,
             CalificacionRepository calificacionRepository,
             CursoRepository cursoRepository,
-            UsuarioRepository usuarioRepository) {
+            AuthenticatedUserService authenticatedUserService) {
 
         this.evaluacionRepository = evaluacionRepository;
         this.calificacionRepository = calificacionRepository;
         this.cursoRepository = cursoRepository;
-        this.usuarioRepository = usuarioRepository;
+        this.authenticatedUserService = authenticatedUserService;
     }
 
     // Registrar una evaluación
@@ -45,12 +44,18 @@ public class EvaluacionService {
             EvaluacionRequest request,
             Authentication authentication) {
 
-        Curso curso = obtenerCurso(request.cursoId());
+        Usuario usuario = obtenerUsuario(authentication);
+        Long institucionId = obtenerInstitucionId(usuario);
 
-        validarAccesoCurso(curso, authentication);
+        Curso curso = obtenerCurso(request.cursoId(), institucionId);
 
-        if (evaluacionRepository.existsByCursoIdAndNombreIgnoreCase(
-                curso.getId(), request.nombre())) {
+        validarAccesoCurso(curso, usuario);
+
+        if (evaluacionRepository
+                .existsByCursoIdAndCurso_Institucion_IdAndNombreIgnoreCase(
+                        curso.getId(),
+                        institucionId,
+                        request.nombre())) {
 
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -73,12 +78,18 @@ public class EvaluacionService {
             Long cursoId,
             Authentication authentication) {
 
-        Curso curso = obtenerCurso(cursoId);
+        Usuario usuario = obtenerUsuario(authentication);
+        Long institucionId = obtenerInstitucionId(usuario);
 
-        validarAccesoCurso(curso, authentication);
+        Curso curso = obtenerCurso(cursoId, institucionId);
+
+        validarAccesoCurso(curso, usuario);
 
         return evaluacionRepository
-                .findByCursoIdOrderByFechaDesc(cursoId)
+                .findByCursoIdAndCurso_Institucion_IdOrderByFechaDesc(
+                        cursoId,
+                        institucionId
+                )
                 .stream()
                 .map(this::convertirAResponse)
                 .toList();
@@ -91,25 +102,31 @@ public class EvaluacionService {
             EvaluacionRequest request,
             Authentication authentication) {
 
-        Evaluacion evaluacion = evaluacionRepository.findById(evaluacionId)
+        Usuario usuario = obtenerUsuario(authentication);
+        Long institucionId = obtenerInstitucionId(usuario);
+
+        Evaluacion evaluacion = evaluacionRepository
+                .findByIdAndCurso_Institucion_Id(
+                        evaluacionId,
+                        institucionId
+                )
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Evaluación no encontrada"
                 ));
 
-        // Validar acceso al curso actual
-        validarAccesoCurso(evaluacion.getCurso(), authentication);
+        validarAccesoCurso(evaluacion.getCurso(), usuario);
 
-        // Obtener y validar el curso solicitado
-        Curso curso = obtenerCurso(request.cursoId());
+        Curso curso = obtenerCurso(request.cursoId(), institucionId);
 
-        validarAccesoCurso(curso, authentication);
+        validarAccesoCurso(curso, usuario);
 
-        // Evitar nombres duplicados
-        if (evaluacionRepository.existsByCursoIdAndNombreIgnoreCaseAndIdNot(
-                curso.getId(),
-                request.nombre(),
-                evaluacionId)) {
+        if (evaluacionRepository
+                .existsByCursoIdAndCurso_Institucion_IdAndNombreIgnoreCaseAndIdNot(
+                        curso.getId(),
+                        institucionId,
+                        request.nombre(),
+                        evaluacionId)) {
 
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
@@ -131,15 +148,21 @@ public class EvaluacionService {
             Long evaluacionId,
             Authentication authentication) {
 
-        Evaluacion evaluacion = evaluacionRepository.findById(evaluacionId)
+        Usuario usuario = obtenerUsuario(authentication);
+        Long institucionId = obtenerInstitucionId(usuario);
+
+        Evaluacion evaluacion = evaluacionRepository
+                .findByIdAndCurso_Institucion_Id(
+                        evaluacionId,
+                        institucionId
+                )
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Evaluación no encontrada"
                 ));
 
-        validarAccesoCurso(evaluacion.getCurso(), authentication);
+        validarAccesoCurso(evaluacion.getCurso(), usuario);
 
-        // Verificar si existen calificaciones asociadas
         if (calificacionRepository.existsByEvaluacionId(evaluacionId)) {
 
             throw new ResponseStatusException(
@@ -151,44 +174,73 @@ public class EvaluacionService {
         evaluacionRepository.delete(evaluacion);
     }
 
-    // Buscar un curso por su ID
-    private Curso obtenerCurso(Long cursoId) {
+    // Buscar un curso dentro de la institución
+    private Curso obtenerCurso(Long cursoId, Long institucionId) {
 
-        return cursoRepository.findById(cursoId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Curso no encontrado"
-                ));
+        return cursoRepository.findByIdAndInstitucion_Id(
+                cursoId,
+                institucionId
+        ).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Curso no encontrado"
+        ));
     }
 
-    // Validar los permisos del usuario
-    private void validarAccesoCurso(
-            Curso curso,
-            Authentication authentication) {
+    // Obtener usuario autenticado
+    private Usuario obtenerUsuario(Authentication authentication) {
 
         if (authentication == null || !authentication.isAuthenticated()) {
-
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Debes iniciar sesión"
             );
         }
 
-        Usuario usuario = usuarioRepository
-                .findByUsername(authentication.getName())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Usuario no encontrado"
-                ));
+        try {
+            return authenticatedUserService.obtenerUsuarioActual();
+        } catch (IllegalStateException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    e.getMessage()
+            );
+        }
+    }
+
+    // Obtener institución del usuario
+    private Long obtenerInstitucionId(Usuario usuario) {
+
+        if (usuario.getInstitucion() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El usuario no tiene una institución asignada"
+            );
+        }
+
+        return usuario.getInstitucion().getId();
+    }
+
+    // Validar permisos sobre el curso
+    private void validarAccesoCurso(Curso curso, Usuario usuario) {
 
         String rol = usuario.getRol();
 
-        // El administrador puede gestionar cualquier curso
-        if ("ADMIN".equals(rol)) {
-            return;
+        if (!"ADMIN".equals(rol) && !"DOCENTE".equals(rol)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "No tienes permisos para gestionar evaluaciones"
+            );
         }
 
-        // El docente solamente puede gestionar sus propios cursos
+        if (curso.getInstitucion() == null
+                || !curso.getInstitucion().getId()
+                        .equals(usuario.getInstitucion().getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "El curso no pertenece a tu institución"
+            );
+        }
+
         if ("DOCENTE".equals(rol)) {
 
             if (usuario.getDocente() == null
@@ -201,14 +253,7 @@ public class EvaluacionService {
                         "No tienes permiso para gestionar este curso"
                 );
             }
-
-            return;
         }
-
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "No tienes permisos para gestionar evaluaciones"
-        );
     }
 
     // Convertir entidad a DTO
@@ -224,4 +269,3 @@ public class EvaluacionService {
         );
     }
 }
-

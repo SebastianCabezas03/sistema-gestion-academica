@@ -1,45 +1,252 @@
-<section class="panel">
-<h1>{{ rol === 'ALUMNO' ? 'Mis calificaciones' : 'Evaluaciones y calificaciones' }}</h1>
-@if (rol === 'DOCENTE') {
-  <label for="curso">Curso</label>
-  <select id="curso" [disabled]="ocupado" [ngModel]="cursoId" (ngModelChange)="seleccionarCurso($event)">
-    <option [ngValue]="null">Selecciona un curso</option>
-    @for (c of cursos; track c.id) { <option [ngValue]="c.id">{{ c.nombreCurso }}</option> }
-  </select>
-  @if (!ocupado && !error && !cursos.length) { <p>No tienes cursos asignados.</p> }
-  @if (cursoId) {
-    <h2>Nueva evaluación</h2>
-    <form #nueva="ngForm" (ngSubmit)="crearEvaluacion()">
-      <label>Nombre <input name="nombre" [(ngModel)]="nombre" required maxlength="100"></label>
-      <label>Fecha <input type="date" name="fecha" [(ngModel)]="fecha" required></label>
-      <button [disabled]="ocupado || nueva.invalid || !nombre.trim()">Crear evaluación</button>
-    </form>
-    <h2>Registro de notas</h2>
-    <label for="evaluacion">Evaluación</label>
-    <select id="evaluacion" [disabled]="ocupado" [ngModel]="evaluacionId" (ngModelChange)="seleccionarEvaluacion($event)">
-      <option [ngValue]="null">Selecciona una evaluación</option>
-      @for (e of evaluaciones; track e.id) { <option [ngValue]="e.id">{{ e.nombre }} · {{ e.fecha }}</option> }
-    </select>
-    @if (evaluacionId) {
-      <p>Nota de 0 a 20, con hasta dos decimales.</p>
-      @for (a of alumnos; track a.alumnoId) {
-        <form class="fila" #fila="ngForm" (ngSubmit)="guardar(a, campo.value)">
-          <label [for]="'nota-' + a.alumnoId">{{ a.nombreAlumno }}</label>
-          <input [id]="'nota-' + a.alumnoId" name="nota" type="number" min="0" max="20" step=".01" required
-            [ngModel]="porAlumno.get(a.alumnoId)?.nota ?? null" #campo="ngModel" #entrada>
-          <button [disabled]="ocupado || fila.invalid || !entrada.validity.valid">Guardar</button>
+
+<div class="calificaciones-page">
+
+  <header class="page-header">
+    <div>
+      <span class="page-eyebrow">GESTIÓN ACADÉMICA</span>
+      <h1>{{ rol === 'ALUMNO' ? 'Mis calificaciones' : 'Evaluaciones y calificaciones' }}</h1>
+      <p>
+        {{ rol === 'ALUMNO'
+          ? 'Consulta tu rendimiento académico.'
+          : 'Administra las evaluaciones y registra las notas de tus alumnos.' }}
+      </p>
+    </div>
+    <div class="header-icon">📚</div>
+  </header>
+
+  @if (rol === 'DOCENTE') {
+
+    <section class="content-card">
+      <div class="section-heading">
+        <div>
+          <span class="section-eyebrow">SELECCIÓN ACADÉMICA</span>
+          <h2>Mis cursos</h2>
+          <p>Selecciona el curso que deseas administrar.</p>
+        </div>
+        <span class="section-icon">🎓</span>
+      </div>
+
+      <div class="field-group">
+        <label for="curso">Curso asignado</label>
+        <select
+          id="curso"
+          [disabled]="ocupado"
+          [ngModel]="cursoId"
+          (ngModelChange)="seleccionarCurso($event)">
+          <option [ngValue]="null">Selecciona un curso</option>
+          @for (c of cursos; track c.id) {
+            <option [ngValue]="c.id">{{ c.nombreCurso }}</option>
+          }
+        </select>
+      </div>
+
+      @if (!ocupado && !error && !cursos.length) {
+        <div class="empty-state">
+          <span>📭</span>
+          <strong>No tienes cursos asignados</strong>
+          <p>Cuando tengas cursos asignados, aparecerán aquí.</p>
+        </div>
+      }
+    </section>
+
+    @if (cursoId) {
+
+      <section class="content-card">
+        <div class="section-heading">
+          <div>
+            <span class="section-eyebrow">PLANIFICACIÓN</span>
+            <h2>Nueva evaluación</h2>
+            <p>Registra una evaluación para el curso seleccionado.</p>
+          </div>
+          <span class="section-icon">📝</span>
+        </div>
+
+        <form class="evaluation-form" #nueva="ngForm" (ngSubmit)="crearEvaluacion()">
+          <div class="field-group">
+            <label for="nombreEvaluacion">Nombre de la evaluación</label>
+            <input
+              id="nombreEvaluacion"
+              name="nombre"
+              [(ngModel)]="nombre"
+              required
+              maxlength="100"
+              placeholder="Ej. Examen parcial">
+          </div>
+
+          <div class="field-group">
+            <label for="fechaEvaluacion">Fecha de evaluación</label>
+            <input
+              id="fechaEvaluacion"
+              type="date"
+              name="fecha"
+              [(ngModel)]="fecha"
+              required>
+          </div>
+
+          <button
+            class="btn-primary"
+            type="submit"
+            [disabled]="ocupado || nueva.invalid || !nombre.trim()">
+            + Crear evaluación
+          </button>
         </form>
-      } @empty { <p>No hay alumnos con matrícula activa.</p> }
+      </section>
+
+      <section class="content-card">
+        <div class="section-heading">
+          <div>
+            <span class="section-eyebrow">REGISTRO ACADÉMICO</span>
+            <h2>Registro de notas</h2>
+            <p>Selecciona una evaluación para registrar las calificaciones.</p>
+          </div>
+          <span class="section-icon">📊</span>
+        </div>
+
+        <div class="field-group evaluation-selector">
+          <label for="evaluacion">Evaluación</label>
+          <select
+            id="evaluacion"
+            [disabled]="ocupado"
+            [ngModel]="evaluacionId"
+            (ngModelChange)="seleccionarEvaluacion($event)">
+            <option [ngValue]="null">Selecciona una evaluación</option>
+            @for (e of evaluaciones; track e.id) {
+              <option [ngValue]="e.id">{{ e.nombre }} · {{ e.fecha }}</option>
+            }
+          </select>
+        </div>
+
+        @if (evaluacionId) {
+          <div class="grade-info">
+            <span>ℹ️</span>
+            <p>Las calificaciones deben estar entre 0 y 20, con hasta dos decimales.</p>
+          </div>
+
+          <div class="grades-table-wrapper">
+            <table class="grades-table">
+              <thead>
+                <tr>
+                  <th>Alumno</th>
+                  <th>Calificación</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (a of alumnos; track a.alumnoId) {
+                  <tr>
+                    <td>
+                      <div class="student-name">
+                        <span class="student-avatar">👤</span>
+                        <strong>{{ a.nombreAlumno }}</strong>
+                      </div>
+                    </td>
+                    <td>
+                      <form
+                        class="grade-form"
+                        #fila="ngForm"
+                        (ngSubmit)="guardar(a, campo.value)">
+                        <input
+                          [id]="'nota-' + a.alumnoId"
+                          name="nota"
+                          type="number"
+                          min="0"
+                          max="20"
+                          step=".01"
+                          required
+                          placeholder="0 - 20"
+                          [ngModel]="porAlumno.get(a.alumnoId)?.nota ?? null"
+                          #campo="ngModel"
+                          #entrada>
+                      </form>
+                    </td>
+                    <td>
+                      <button
+                        class="btn-save"
+                        type="button"
+                        [disabled]="ocupado || !fila.valid || !entrada.validity.valid"
+                        (click)="guardar(a, campo.value)">
+                        Guardar nota
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="3">
+                      <div class="empty-state">
+                        <span>📭</span>
+                        <strong>No hay alumnos con matrícula activa</strong>
+                        <p>Los alumnos matriculados aparecerán en esta sección.</p>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
     }
+  } @else if (rol === 'ALUMNO') {
+
+    <section class="content-card">
+      <div class="section-heading">
+        <div>
+          <span class="section-eyebrow">RENDIMIENTO ACADÉMICO</span>
+          <h2>Historial de calificaciones</h2>
+          <p>Consulta tus resultados por curso y evaluación.</p>
+        </div>
+        <span class="section-icon">📖</span>
+      </div>
+
+      @if (notas.length) {
+        <div class="grades-table-wrapper">
+          <table class="grades-table">
+            <thead>
+              <tr>
+                <th>Curso</th>
+                <th>Evaluación</th>
+                <th>Fecha</th>
+                <th>Nota</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (n of notas; track n.id) {
+                <tr>
+                  <td>{{ n.nombreCurso }}</td>
+                  <td>{{ n.nombreEvaluacion }}</td>
+                  <td>{{ n.fechaEvaluacion }}</td>
+                  <td><strong class="grade-value">{{ n.nota }}</strong></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (!ocupado && !error) {
+        <div class="empty-state">
+          <span>📭</span>
+          <strong>Aún no tienes calificaciones</strong>
+          <p>Tus resultados aparecerán aquí cuando tus docentes registren tus notas.</p>
+        </div>
+      }
+    </section>
   }
-} @else if (rol === 'ALUMNO') {
-  @if (notas.length) {
-    <table><thead><tr><th>Curso</th><th>Evaluación</th><th>Fecha</th><th>Nota</th></tr></thead><tbody>
-      @for (n of notas; track n.id) { <tr><td>{{ n.nombreCurso }}</td><td>{{ n.nombreEvaluacion }}</td><td>{{ n.fechaEvaluacion }}</td><td>{{ n.nota }}</td></tr> }
-    </tbody></table>
-  } @else if (!ocupado && !error) { <p>Aún no tienes calificaciones registradas.</p> }
-}
-@if (ocupado) { <p role="status">Procesando…</p> }
-@if (mensaje) { <p role="status">{{ mensaje }}</p> }
-@if (error) { <p role="alert">{{ error }}</p> }
-</section>
+
+  @if (ocupado) {
+    <div class="status-message loading-message" role="status">
+      <span>⏳</span> Procesando información...
+    </div>
+  }
+
+  @if (mensaje) {
+    <div class="status-message success-message" role="status">
+      <span>✓</span> {{ mensaje }}
+    </div>
+  }
+
+  @if (error) {
+    <div class="status-message error-message" role="alert">
+      <span>!</span> {{ error }}
+    </div>
+  }
+
+</div>

@@ -5,8 +5,10 @@ import com.reinodeloscielos.backend.dto.CursoRequestDto;
 import com.reinodeloscielos.backend.dto.CursoResponseDto;
 import com.reinodeloscielos.backend.entity.Curso;
 import com.reinodeloscielos.backend.entity.Docente;
+import com.reinodeloscielos.backend.entity.Institucion;
 import com.reinodeloscielos.backend.repository.CursoRepository;
 import com.reinodeloscielos.backend.repository.DocenteRepository;
+import com.reinodeloscielos.backend.service.AuthenticatedUserService;
 import com.reinodeloscielos.backend.service.CursoService;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,55 +24,69 @@ public class CursoServiceImpl implements CursoService {
 
     private final CursoRepository cursoRepository;
     private final DocenteRepository docenteRepository;
+    private final AuthenticatedUserService authenticatedUserService;
 
     public CursoServiceImpl(
             CursoRepository cursoRepository,
-            DocenteRepository docenteRepository) {
+            DocenteRepository docenteRepository,
+            AuthenticatedUserService authenticatedUserService) {
 
         this.cursoRepository = cursoRepository;
         this.docenteRepository = docenteRepository;
+        this.authenticatedUserService = authenticatedUserService;
     }
 
-    // Registrar un curso
+    private Long obtenerInstitucionId() {
+        return authenticatedUserService.obtenerInstitucionId();
+    }
+
     @Override
     @Transactional
     public CursoResponseDto guardarCurso(CursoRequestDto curso) {
 
+        Long institucionId = obtenerInstitucionId();
+
         validarNombre(curso.getNombre());
 
-        Docente docente = buscarDocente(curso.getIdDocente());
+        Docente docente = buscarDocente(
+                curso.getIdDocente(),
+                institucionId
+        );
 
         Curso nuevoCurso = new Curso();
 
         nuevoCurso.setNombreCurso(curso.getNombre().trim());
         nuevoCurso.setDocente(docente);
 
+        Institucion institucion = new Institucion();
+        institucion.setId(institucionId);
+        nuevoCurso.setInstitucion(institucion);
+
         Curso cursoGuardado = cursoRepository.save(nuevoCurso);
 
         return toDto(cursoGuardado);
     }
 
-    // Listar todos los cursos
     @Override
     @Transactional(readOnly = true)
     public List<CursoResponseDto> listarCursos() {
 
-        return cursoRepository.findAll()
+        Long institucionId = obtenerInstitucionId();
+
+        return cursoRepository
+                .findAllByInstitucion_IdOrderByNombreCursoAsc(institucionId)
                 .stream()
                 .map(this::toDto)
                 .toList();
     }
 
-    // Eliminar un curso
     @Override
     @Transactional
     public void eliminarCurso(Long id) {
 
-        Curso curso = cursoRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Curso no encontrado"
-                ));
+        Long institucionId = obtenerInstitucionId();
+
+        Curso curso = buscarCurso(id, institucionId);
 
         try {
 
@@ -86,22 +102,22 @@ public class CursoServiceImpl implements CursoService {
         }
     }
 
-    // Actualizar un curso
     @Override
     @Transactional
     public CursoResponseDto actualizarCurso(
             Long id,
             CursoRequestDto curso) {
 
-        Curso cursoActualizado = cursoRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Curso no encontrado"
-                ));
+        Long institucionId = obtenerInstitucionId();
+
+        Curso cursoActualizado = buscarCurso(id, institucionId);
 
         validarNombre(curso.getNombre());
 
-        Docente docente = buscarDocente(curso.getIdDocente());
+        Docente docente = buscarDocente(
+                curso.getIdDocente(),
+                institucionId
+        );
 
         cursoActualizado.setNombreCurso(curso.getNombre().trim());
         cursoActualizado.setDocente(docente);
@@ -111,8 +127,18 @@ public class CursoServiceImpl implements CursoService {
         return toDto(actualizado);
     }
 
-    // Buscar docente y comprobar que exista
-    private Docente buscarDocente(Long idDocente) {
+    private Curso buscarCurso(Long id, Long institucionId) {
+
+        return cursoRepository.findByIdAndInstitucion_Id(
+                id,
+                institucionId
+        ).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Curso no encontrado"
+        ));
+    }
+
+    private Docente buscarDocente(Long idDocente, Long institucionId) {
 
         if (idDocente == null) {
             throw new ResponseStatusException(
@@ -121,14 +147,15 @@ public class CursoServiceImpl implements CursoService {
             );
         }
 
-        return docenteRepository.findById(idDocente)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Docente no encontrado"
-                ));
+        return docenteRepository.findByIdAndInstitucion_Id(
+                idDocente,
+                institucionId
+        ).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Docente no encontrado en su institución"
+        ));
     }
 
-    // Validar nombre del curso
     private void validarNombre(String nombre) {
 
         if (nombre == null || nombre.isBlank()) {
@@ -146,7 +173,6 @@ public class CursoServiceImpl implements CursoService {
         }
     }
 
-    // Convertir entidad a DTO
     private CursoResponseDto toDto(Curso curso) {
 
         CursoResponseDto dto = new CursoResponseDto();

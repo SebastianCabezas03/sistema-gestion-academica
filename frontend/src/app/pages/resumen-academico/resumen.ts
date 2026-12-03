@@ -11,7 +11,7 @@ interface Historial { matriculas: Inscripcion[]; asistencias: Inscripcion[]; res
 interface Asistencia { nombreAlumno: string; asistencias: number; faltas: number; tardanzas: number; porcentajeAsistencia: number }
 
 @Component({ selector: 'app-resumen', imports: [FormsModule], templateUrl: './resumen.html',
-  styleUrl: '../calificaciones/calificaciones.css' })
+  styleUrl: './resumen.css' })
 export class Resumen implements OnInit {
   private http = inject(HttpClient);
   rol = sessionStorage.getItem('rol');

@@ -1,52 +1,429 @@
-<section class="panel">
-<h1>{{ rol === 'ALUMNO' ? 'Mi historial académico' : 'Reportes académicos' }}</h1>
-@if (error) { <p role="alert">{{ error }}</p> }
-@if (ocupado) { <p role="status">Cargando…</p> }
-@if (historial; as h) {
-  <p>Asistencia: {{ h.resumen.porcentajeAsistencia }} %</p>
-  <h2>Matrículas</h2>
-  <table><thead><tr><th>Curso</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>
-    @for (m of h.matriculas; track m) { <tr><td>{{ m.nombreCurso }}</td><td>{{ m.fecha }}</td><td>{{ m.estado }}</td></tr> }
-    @empty { <tr><td colspan="3">Sin matrículas.</td></tr> }
-  </tbody></table>
-  <h2>Asistencia</h2>
-  <table><thead><tr><th>Curso</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>
-    @for (a of h.asistencias; track a) { <tr><td>{{ a.nombreCurso }}</td><td>{{ a.fecha }}</td><td>{{ a.estado }}</td></tr> }
-    @empty { <tr><td colspan="3">Sin registros.</td></tr> }
-  </tbody></table>
-}
-@if (totales; as t) {
-  <h2>Estadísticas generales</h2>
-  <p>{{ t.totalAlumnos }} alumnos · {{ t.totalDocentes }} docentes · {{ t.matriculasActivas }} matrículas activas · {{ t.totalEvaluaciones }} evaluaciones</p>
-  <p>Promedio general: {{ general?.promedioGeneral }} · Asistencia: {{ general?.porcentajeAsistencia }} %</p>
-  <h2>Rendimiento por curso</h2>
-  <table><thead><tr><th>Curso</th><th>Calificaciones</th><th>Promedio</th><th>Asistencia</th></tr></thead><tbody>
-    @for (c of rendimiento; track c) { <tr><td>{{ c.nombreCurso }}</td><td>{{ c.totalCalificaciones }}</td><td>{{ c.promedioGeneral }}</td><td>{{ c.porcentajeAsistencia }} %</td></tr> }
-  </tbody></table>
-}
-@if (rol === 'ADMIN' || rol === 'DOCENTE') {
-  <h2>Reporte por curso</h2>
-  <form (ngSubmit)="consultar()" (change)="consultado = false">
-    <fieldset [disabled]="ocupado"><label>Curso <select name="curso" [(ngModel)]="cursoId" required>
-      <option [ngValue]="null">Selecciona un curso</option>
-      @for (c of cursos; track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
-    </select></label>
-    <p>Para filtrar la asistencia por período, indica ambas fechas.</p>
-    <label>Desde <input type="date" name="inicio" [(ngModel)]="inicio"></label>
-    <label>Hasta <input type="date" name="fin" [(ngModel)]="fin"></label>
-    <button [disabled]="!cursoId || (!!inicio !== !!fin) || inicio > fin">Consultar</button></fieldset>
-  </form>
-  @if (consultado) {
-    <h3>Matrículas del curso</h3>
-    <table><thead><tr><th>Alumno</th><th>Fecha</th><th>Estado</th></tr></thead><tbody>
-      @for (m of inscripciones; track m) { <tr><td>{{ m.nombreAlumno }}</td><td>{{ m.fecha }}</td><td>{{ m.estado }}</td></tr> }
-      @empty { <tr><td colspan="3">Sin matrículas.</td></tr> }
-    </tbody></table>
-    <h3>Asistencia del curso</h3>
-    <table><thead><tr><th>Alumno</th><th>Asistencias</th><th>Faltas</th><th>Tardanzas</th></tr></thead><tbody>
-      @for (a of asistencias; track a) { <tr><td>{{ a.nombreAlumno }}</td><td>{{ a.asistencias }}</td><td>{{ a.faltas }}</td><td>{{ a.tardanzas }}</td></tr> }
-      @empty { <tr><td colspan="4">Sin registros.</td></tr> }
-    </tbody></table>
+
+<section class="historial-page">
+
+  <!-- ENCABEZADO -->
+  <header class="historial-hero">
+    <div class="hero-content">
+      <span class="hero-eyebrow">PLATAFORMA ACADÉMICA</span>
+
+      <h1>
+        {{ rol === 'ALUMNO' ? 'Mi historial académico' : 'Reportes académicos' }}
+      </h1>
+
+      <p>
+        {{ rol === 'ALUMNO'
+          ? 'Consulta tu progreso, matrículas y asistencia.'
+          : 'Consulta el rendimiento y la actividad académica de tu institución.' }}
+      </p>
+    </div>
+
+    <div class="hero-icon">
+      <span>🎓</span>
+    </div>
+  </header>
+
+  <!-- MENSAJES -->
+  @if (error) {
+    <div class="alert alert-error" role="alert">
+      <span>⚠</span>
+      {{ error }}
+    </div>
   }
-}
+
+  @if (ocupado) {
+    <div class="loading-message" role="status">
+      <span class="loading-dot"></span>
+      Cargando información académica...
+    </div>
+  }
+
+  <!-- HISTORIAL DEL ALUMNO -->
+  @if (historial; as h) {
+
+    <!-- TARJETAS DE RESUMEN -->
+    <div class="summary-grid">
+
+      <article class="summary-card attendance-card">
+        <div class="summary-icon">📊</div>
+        <div>
+          <span class="summary-label">Asistencia acumulada</span>
+          <strong>{{ h.resumen.porcentajeAsistencia }}%</strong>
+          <span class="summary-description">Porcentaje de asistencia</span>
+        </div>
+      </article>
+
+      <article class="summary-card enrollment-card">
+        <div class="summary-icon">📚</div>
+        <div>
+          <span class="summary-label">Mis matrículas</span>
+          <strong>{{ h.matriculas.length }}</strong>
+          <span class="summary-description">Registros académicos</span>
+        </div>
+      </article>
+
+      <article class="summary-card records-card">
+        <div class="summary-icon">📋</div>
+        <div>
+          <span class="summary-label">Registros de asistencia</span>
+          <strong>{{ h.asistencias.length }}</strong>
+          <span class="summary-description">Sesiones registradas</span>
+        </div>
+      </article>
+
+    </div>
+
+    <!-- MATRÍCULAS -->
+    <section class="content-card">
+      <div class="section-heading">
+        <div class="section-icon">📚</div>
+        <div>
+          <h2>Mis matrículas</h2>
+          <p>Consulta los cursos en los que estás inscrito.</p>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table class="academic-table">
+          <thead>
+            <tr>
+              <th>Curso</th>
+              <th>Fecha de matrícula</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (m of h.matriculas; track m) {
+              <tr>
+                <td class="course-name">{{ m.nombreCurso }}</td>
+                <td>{{ m.fecha }}</td>
+                <td>
+                  <span class="status-badge"
+                    [class.status-active]="m.estado === 'ACTIVA'">
+                    {{ m.estado }}
+                  </span>
+                </td>
+              </tr>
+            }
+
+            @empty {
+              <tr>
+                <td colspan="3" class="empty-state">
+                  No tienes matrículas registradas.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ASISTENCIA -->
+    <section class="content-card">
+      <div class="section-heading">
+        <div class="section-icon">📅</div>
+        <div>
+          <h2>Mi asistencia</h2>
+          <p>Consulta el detalle de tus asistencias por curso.</p>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table class="academic-table">
+          <thead>
+            <tr>
+              <th>Curso</th>
+              <th>Fecha</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (a of h.asistencias; track a) {
+              <tr>
+                <td class="course-name">{{ a.nombreCurso }}</td>
+                <td>{{ a.fecha }}</td>
+                <td>
+                  <span class="status-badge"
+                    [class.status-attended]="a.estado === 'ASISTIO'"
+                    [class.status-absent]="a.estado === 'FALTA'"
+                    [class.status-late]="a.estado === 'TARDANZA'">
+                    {{ a.estado }}
+                  </span>
+                </td>
+              </tr>
+            }
+
+            @empty {
+              <tr>
+                <td colspan="3" class="empty-state">
+                  Todavía no tienes registros de asistencia.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  }
+
+  <!-- ESTADÍSTICAS GENERALES -->
+  @if (totales; as t) {
+
+    <section class="content-card">
+      <div class="section-heading">
+        <div class="section-icon">📈</div>
+        <div>
+          <h2>Estadísticas generales</h2>
+          <p>Resumen del rendimiento académico institucional.</p>
+        </div>
+      </div>
+
+      <div class="statistics-grid">
+
+        <article class="stat-card">
+          <span class="stat-icon">👨‍🎓</span>
+          <span class="stat-label">Total de alumnos</span>
+          <strong>{{ t.totalAlumnos }}</strong>
+        </article>
+
+        <article class="stat-card">
+          <span class="stat-icon">👨‍🏫</span>
+          <span class="stat-label">Total de docentes</span>
+          <strong>{{ t.totalDocentes }}</strong>
+        </article>
+
+        <article class="stat-card">
+          <span class="stat-icon">📚</span>
+          <span class="stat-label">Matrículas activas</span>
+          <strong>{{ t.matriculasActivas }}</strong>
+        </article>
+
+        <article class="stat-card">
+          <span class="stat-icon">📝</span>
+          <span class="stat-label">Evaluaciones</span>
+          <strong>{{ t.totalEvaluaciones }}</strong>
+        </article>
+
+      </div>
+
+      <div class="performance-summary">
+        <div>
+          <span>Promedio general</span>
+          <strong>{{ general?.promedioGeneral }}</strong>
+        </div>
+
+        <div>
+          <span>Asistencia general</span>
+          <strong>{{ general?.porcentajeAsistencia }}%</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- RENDIMIENTO POR CURSO -->
+    <section class="content-card">
+      <div class="section-heading">
+        <div class="section-icon">📊</div>
+        <div>
+          <h2>Rendimiento por curso</h2>
+          <p>Resultados académicos de cada curso.</p>
+        </div>
+      </div>
+
+      <div class="table-container">
+        <table class="academic-table">
+          <thead>
+            <tr>
+              <th>Curso</th>
+              <th>Calificaciones</th>
+              <th>Promedio</th>
+              <th>Asistencia</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (c of rendimiento; track c) {
+              <tr>
+                <td class="course-name">{{ c.nombreCurso }}</td>
+                <td>{{ c.totalCalificaciones }}</td>
+                <td>{{ c.promedioGeneral }}</td>
+                <td>{{ c.porcentajeAsistencia }}%</td>
+              </tr>
+            }
+
+            @empty {
+              <tr>
+                <td colspan="4" class="empty-state">
+                  No hay datos de rendimiento disponibles.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  }
+
+  <!-- REPORTE POR CURSO -->
+  @if (rol === 'ADMIN' || rol === 'DOCENTE') {
+
+    <section class="content-card report-card">
+
+      <div class="section-heading">
+        <div class="section-icon">📑</div>
+        <div>
+          <h2>Reporte por curso</h2>
+          <p>Selecciona un curso y consulta sus resultados.</p>
+        </div>
+      </div>
+
+      <form class="report-form"
+            (ngSubmit)="consultar()"
+            (change)="consultado = false">
+
+        <fieldset [disabled]="ocupado">
+
+          <div class="form-grid">
+
+            <label class="form-field">
+              <span>Curso</span>
+
+              <select name="curso" [(ngModel)]="cursoId" required>
+                <option [ngValue]="null">Selecciona un curso</option>
+
+                @for (c of cursos; track c.id) {
+                  <option [ngValue]="c.id">{{ c.nombre }}</option>
+                }
+              </select>
+            </label>
+
+            <div class="date-filter">
+              <span class="filter-title">Período de asistencia</span>
+
+              <div class="date-fields">
+                <label class="form-field">
+                  <span>Desde</span>
+                  <input type="date" name="inicio" [(ngModel)]="inicio">
+                </label>
+
+                <label class="form-field">
+                  <span>Hasta</span>
+                  <input type="date" name="fin" [(ngModel)]="fin">
+                </label>
+              </div>
+            </div>
+
+          </div>
+
+          <p class="form-hint">
+            Puedes consultar todas las fechas dejando ambos campos vacíos,
+            o indicar un período completando ambas fechas.
+          </p>
+
+          <button class="primary-button"
+                  type="submit"
+                  [disabled]="!cursoId || (!!inicio !== !!fin) || inicio > fin">
+            <span>Consultar reporte</span>
+            <span>→</span>
+          </button>
+
+        </fieldset>
+      </form>
+
+      @if (consultado) {
+
+        <div class="report-results">
+
+          <div class="section-heading subsection-heading">
+            <div class="section-icon">👥</div>
+            <div>
+              <h3>Matrículas del curso</h3>
+              <p>Alumnos inscritos y estado de matrícula.</p>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table class="academic-table">
+              <thead>
+                <tr>
+                  <th>Alumno</th>
+                  <th>Fecha</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                @for (m of inscripciones; track m) {
+                  <tr>
+                    <td class="course-name">{{ m.nombreAlumno }}</td>
+                    <td>{{ m.fecha }}</td>
+                    <td>
+                      <span class="status-badge"
+                        [class.status-active]="m.estado === 'ACTIVA'">
+                        {{ m.estado }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+
+                @empty {
+                  <tr>
+                    <td colspan="3" class="empty-state">
+                      No hay matrículas registradas.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="section-heading subsection-heading">
+            <div class="section-icon">📊</div>
+            <div>
+              <h3>Asistencia del curso</h3>
+              <p>Resumen de asistencia de los alumnos.</p>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table class="academic-table">
+              <thead>
+                <tr>
+                  <th>Alumno</th>
+                  <th>Asistencias</th>
+                  <th>Faltas</th>
+                  <th>Tardanzas</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                @for (a of asistencias; track a) {
+                  <tr>
+                    <td class="course-name">{{ a.nombreAlumno }}</td>
+                    <td>{{ a.asistencias }}</td>
+                    <td>{{ a.faltas }}</td>
+                    <td>{{ a.tardanzas }}</td>
+                  </tr>
+                }
+
+                @empty {
+                  <tr>
+                    <td colspan="4" class="empty-state">
+                      No hay registros de asistencia.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+      }
+
+    </section>
+
+  }
+
 </section>

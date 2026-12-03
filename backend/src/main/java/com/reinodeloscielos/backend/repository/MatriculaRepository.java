@@ -90,4 +90,11 @@ public interface MatriculaRepository extends JpaRepository<Matricula, Long> {
             Long cursoId,
             Long institucionId
     );
+
+    @EntityGraph(attributePaths = {"alumno", "curso"})
+List<Matricula> findByCursoIdAndCurso_Institucion_IdAndEstadoOrderByAlumnoApellidosAsc(
+        Long cursoId,
+        Long institucionId,
+        Matricula.Estado estado
+);
 }

@@ -2,6 +2,7 @@
 package com.reinodeloscielos.backend.service;
 
 import com.reinodeloscielos.backend.entity.Docente;
+import com.reinodeloscielos.backend.entity.Institucion;
 import com.reinodeloscielos.backend.repository.DocenteRepository;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -10,31 +11,98 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 
 @Service
 public class DocenteService {
 
     private final DocenteRepository docenteRepository;
+    private final AuthenticatedUserService authenticatedUserService;
 
-    public DocenteService(DocenteRepository docenteRepository) {
+    public DocenteService(
+            DocenteRepository docenteRepository,
+            AuthenticatedUserService authenticatedUserService) {
+
         this.docenteRepository = docenteRepository;
+        this.authenticatedUserService = authenticatedUserService;
     }
 
-    // Listar todos los docentes
+    // Obtener institución del usuario autenticado
+    private Long obtenerInstitucionId() {
+        return authenticatedUserService.obtenerInstitucionId();
+    }
+
+    // Listar docentes de la institución actual
     public List<Docente> listarTodos() {
-        return docenteRepository.findAll();
+
+        Long institucionId = obtenerInstitucionId();
+
+        return docenteRepository
+                .findAllByInstitucion_IdOrderByApellidosAsc(institucionId);
     }
 
-    // Buscar docente por ID
-    public Optional<Docente> buscarPorId(Long id) {
-        return docenteRepository.findById(id);
+    // Buscar docente por ID dentro de la institución actual
+    public java.util.Optional<Docente> buscarPorId(Long id) {
+
+        Long institucionId = obtenerInstitucionId();
+
+        return docenteRepository.findByIdAndInstitucion_Id(
+                id,
+                institucionId
+        );
     }
 
-    // Registrar docente
+    // Obtener docente o devolver error 404
+    private Docente obtenerDocente(Long id) {
+
+        return buscarPorId(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Docente no encontrado"
+                ));
+    }
+
+    // Buscar docentes por nombres o apellidos
+    public List<Docente> buscar(String texto) {
+
+        Long institucionId = obtenerInstitucionId();
+
+        if (texto == null || texto.isBlank()) {
+            return docenteRepository
+                    .findAllByInstitucion_IdOrderByApellidosAsc(institucionId);
+        }
+
+        String busqueda = texto.trim();
+
+        List<Docente> porNombres =
+                docenteRepository
+                        .findByInstitucion_IdAndNombresContainingIgnoreCase(
+                                institucionId,
+                                busqueda
+                        );
+
+        List<Docente> porApellidos =
+                docenteRepository
+                        .findByInstitucion_IdAndApellidosContainingIgnoreCase(
+                                institucionId,
+                                busqueda
+                        );
+
+        Map<Long, Docente> resultados = new LinkedHashMap<>();
+
+        porNombres.forEach(d -> resultados.put(d.getId(), d));
+        porApellidos.forEach(d -> resultados.put(d.getId(), d));
+
+        return List.copyOf(resultados.values());
+    }
+
+    // Registrar docente y asignar institución automáticamente
     @Transactional
     public Docente guardar(Docente docente) {
+
+        Long institucionId = obtenerInstitucionId();
 
         docente.setId(null);
 
@@ -42,18 +110,19 @@ public class DocenteService {
         validarDatosObligatorios(docente);
         validarCorreo(docente.getCorreo(), null);
 
+        Institucion institucion = new Institucion();
+        institucion.setId(institucionId);
+
+        docente.setInstitucion(institucion);
+
         return docenteRepository.save(docente);
     }
 
-    // Actualizar docente
+    // Actualizar docente dentro de la institución actual
     @Transactional
     public Docente actualizar(Long id, Docente datosDocente) {
 
-        Docente existente = docenteRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Docente no encontrado"
-                ));
+        Docente existente = obtenerDocente(id);
 
         normalizarDatos(datosDocente);
         validarDatosObligatorios(datosDocente);
@@ -68,15 +137,11 @@ public class DocenteService {
         return docenteRepository.save(existente);
     }
 
-    // Eliminar docente
+    // Eliminar docente dentro de la institución actual
     @Transactional
     public void eliminar(Long id) {
 
-        Docente docente = docenteRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Docente no encontrado"
-                ));
+        Docente docente = obtenerDocente(id);
 
         try {
 

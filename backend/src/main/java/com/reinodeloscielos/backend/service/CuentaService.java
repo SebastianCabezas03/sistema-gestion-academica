@@ -4,10 +4,12 @@ package com.reinodeloscielos.backend.service;
 import com.reinodeloscielos.backend.dto.CrearCuentaRequest;
 import com.reinodeloscielos.backend.entity.Alumno;
 import com.reinodeloscielos.backend.entity.Docente;
+import com.reinodeloscielos.backend.entity.Institucion;
 import com.reinodeloscielos.backend.entity.Usuario;
 
 import com.reinodeloscielos.backend.repository.AlumnoRepository;
 import com.reinodeloscielos.backend.repository.DocenteRepository;
+import com.reinodeloscielos.backend.repository.InstitucionRepository;
 import com.reinodeloscielos.backend.repository.UsuarioRepository;
 
 import org.springframework.http.HttpStatus;
@@ -29,18 +31,24 @@ public class CuentaService {
     private final UsuarioRepository usuarioRepository;
     private final AlumnoRepository alumnoRepository;
     private final DocenteRepository docenteRepository;
+    private final InstitucionRepository institucionRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuthenticatedUserService authenticatedUserService;
 
     public CuentaService(
             UsuarioRepository usuarioRepository,
             AlumnoRepository alumnoRepository,
             DocenteRepository docenteRepository,
-            PasswordEncoder passwordEncoder) {
+            InstitucionRepository institucionRepository,
+            PasswordEncoder passwordEncoder,
+            AuthenticatedUserService authenticatedUserService) {
 
         this.usuarioRepository = usuarioRepository;
         this.alumnoRepository = alumnoRepository;
         this.docenteRepository = docenteRepository;
+        this.institucionRepository = institucionRepository;
         this.passwordEncoder = passwordEncoder;
+        this.authenticatedUserService = authenticatedUserService;
     }
 
     @Transactional
@@ -53,7 +61,24 @@ public class CuentaService {
             );
         }
 
-        // Validar y normalizar nombre de usuario.
+        Long institucionId;
+
+        try {
+            institucionId = authenticatedUserService.obtenerInstitucionId();
+        } catch (IllegalStateException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    e.getMessage()
+            );
+        }
+
+        Institucion institucion = institucionRepository
+                .findById(institucionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Institución no encontrada"
+                ));
+
         if (request.username() == null || request.username().isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -79,7 +104,6 @@ public class CuentaService {
             );
         }
 
-        // Validar contraseña.
         if (request.password() == null || request.password().isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -100,7 +124,6 @@ public class CuentaService {
             );
         }
 
-        // Validar rol.
         if (request.rol() == null || request.rol().isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -121,7 +144,6 @@ public class CuentaService {
 
         boolean esAlumno = rol.equals("ALUMNO");
 
-        // Validar asociación según el rol.
         if (esAlumno &&
                 (request.alumnoId() == null ||
                  request.alumnoId() <= 0 ||
@@ -148,15 +170,18 @@ public class CuentaService {
 
         usuario.setUsername(username);
         usuario.setRol(rol);
+        usuario.setInstitucion(institucion);
 
-        // Asociar la cuenta con su alumno o docente.
         if (esAlumno) {
 
             Alumno alumno = alumnoRepository
-                    .findById(request.alumnoId())
+                    .findByIdAndInstitucion_Id(
+                            request.alumnoId(),
+                            institucionId
+                    )
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatus.NOT_FOUND,
-                            "Alumno no encontrado"
+                            "Alumno no encontrado en tu institución"
                     ));
 
             if (usuarioRepository.existsByAlumnoId(alumno.getId())) {
@@ -171,10 +196,13 @@ public class CuentaService {
         } else {
 
             Docente docente = docenteRepository
-                    .findById(request.docenteId())
+                    .findByIdAndInstitucion_Id(
+                            request.docenteId(),
+                            institucionId
+                    )
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatus.NOT_FOUND,
-                            "Docente no encontrado"
+                            "Docente no encontrado en tu institución"
                     ));
 
             if (usuarioRepository.existsByDocenteId(docente.getId())) {
@@ -187,7 +215,6 @@ public class CuentaService {
             usuario.setDocente(docente);
         }
 
-        // Cifrar contraseña antes de guardar.
         usuario.setPassword(passwordEncoder.encode(password));
 
         return usuarioRepository.save(usuario);

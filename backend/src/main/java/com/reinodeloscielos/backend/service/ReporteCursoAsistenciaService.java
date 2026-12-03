@@ -31,68 +31,70 @@ import java.util.stream.Collectors;
 @Service
 public class ReporteCursoAsistenciaService {
 
-    private final AsistenciaRepository asistenciaRepository;
-    private final CursoRepository cursoRepository;
-    private final MatriculaRepository matriculaRepository;
-    private final UsuarioRepository usuarioRepository;
+private final AsistenciaRepository asistenciaRepository;
+private final CursoRepository cursoRepository;
+private final MatriculaRepository matriculaRepository;
+private final UsuarioRepository usuarioRepository;
+private final AuthenticatedUserService authenticatedUserService;
 
-    public ReporteCursoAsistenciaService(
-            AsistenciaRepository asistenciaRepository,
-            CursoRepository cursoRepository,
-            MatriculaRepository matriculaRepository,
-            UsuarioRepository usuarioRepository) {
+public ReporteCursoAsistenciaService(
+        AsistenciaRepository asistenciaRepository,
+        CursoRepository cursoRepository,
+        MatriculaRepository matriculaRepository,
+        UsuarioRepository usuarioRepository,
+        AuthenticatedUserService authenticatedUserService) {
 
         this.asistenciaRepository = asistenciaRepository;
         this.cursoRepository = cursoRepository;
         this.matriculaRepository = matriculaRepository;
         this.usuarioRepository = usuarioRepository;
-    }
+        this.authenticatedUserService = authenticatedUserService;
+}
 
-    // Generar reporte general de asistencia de un curso.
-    @Transactional(readOnly = true)
-    public ReporteCursoAsistenciaResponse obtenerReporte(
-            Long cursoId,
-            Authentication authentication) {
+@Transactional(readOnly = true)
+public ReporteCursoAsistenciaResponse obtenerReporte(
+        Long cursoId,
+        Authentication authentication) {
 
         Usuario usuario = validarUsuario(authentication);
+        Long institucionId = obtenerInstitucionId();
 
-        Curso curso = obtenerCursoAutorizado(cursoId, usuario);
+        Curso curso = obtenerCursoAutorizado(
+                cursoId,
+                usuario,
+                institucionId
+        );
 
         List<Matricula> matriculas =
-                matriculaRepository.findByCursoIdAndEstadoOrderByAlumnoApellidosAsc(
-                        cursoId,
-                        Matricula.Estado.ACTIVA
-                );
+                matriculaRepository
+                        .findByCursoIdAndCurso_Institucion_IdAndEstadoOrderByAlumnoApellidosAsc(
+                                cursoId,
+                                institucionId,
+                                Matricula.Estado.ACTIVA
+                        );
 
-        // Obtener todas las asistencias del curso en una consulta.
         List<Asistencia> registrosCurso =
-                asistenciaRepository.findByCursoIdOrderByFechaDesc(cursoId);
+                asistenciaRepository
+                        .findByCursoIdAndCurso_Institucion_IdOrderByFechaDesc(
+                                cursoId,
+                                institucionId
+                        );
 
-        // Agrupar las asistencias por ID de alumno.
         Map<Long, List<Asistencia>> asistenciasPorAlumno =
                 registrosCurso.stream()
                         .collect(Collectors.groupingBy(
                                 asistencia -> asistencia.getAlumno().getId()
                         ));
 
-        // Generar un resumen para cada alumno matriculado.
         List<ResumenAsistenciaResponse> reportes = matriculas.stream()
-                .map(matricula -> {
-
-                    Long alumnoId = matricula.getAlumno().getId();
-
-                    List<Asistencia> registrosAlumno =
-                            asistenciasPorAlumno.getOrDefault(
-                                    alumnoId,
-                                    List.of()
-                            );
-
-                    return generarResumen(
-                            matricula,
-                            curso,
-                            registrosAlumno
-                    );
-                })
+                .map(matricula -> generarResumen(
+                        matricula,
+                        curso,
+                        asistenciasPorAlumno.getOrDefault(
+                                matricula.getAlumno().getId(),
+                                List.of()
+                        )
+                ))
                 .toList();
 
         return new ReporteCursoAsistenciaResponse(
@@ -101,60 +103,57 @@ public class ReporteCursoAsistenciaService {
                 reportes.size(),
                 reportes
         );
-    }
-
-    // Generar reporte de asistencia de un curso por período.
-    @Transactional(readOnly = true)
-    public ReporteCursoPeriodoResponse obtenerReportePorPeriodo(
-            Long cursoId,
-            LocalDate fechaInicio,
-            LocalDate fechaFin,
-            Authentication authentication) {
+}
+@Transactional(readOnly = true)
+public ReporteCursoPeriodoResponse obtenerReportePorPeriodo(
+        Long cursoId,
+        LocalDate fechaInicio,
+        LocalDate fechaFin,
+        Authentication authentication) {
 
         Usuario usuario = validarUsuario(authentication);
-
         validarPeriodo(cursoId, fechaInicio, fechaFin);
 
-        Curso curso = obtenerCursoAutorizado(cursoId, usuario);
+        Long institucionId = obtenerInstitucionId();
+
+        Curso curso = obtenerCursoAutorizado(
+                cursoId,
+                usuario,
+                institucionId
+        );
 
         List<Matricula> matriculas =
-                matriculaRepository.findByCursoIdAndEstadoOrderByAlumnoApellidosAsc(
-                        cursoId,
-                        Matricula.Estado.ACTIVA
-                );
+                matriculaRepository
+                        .findByCursoIdAndCurso_Institucion_IdAndEstadoOrderByAlumnoApellidosAsc(
+                                cursoId,
+                                institucionId,
+                                Matricula.Estado.ACTIVA
+                        );
 
         List<Asistencia> registrosPeriodo =
-                asistenciaRepository.findByCursoIdAndFechaBetweenOrderByFechaDesc(
-                        cursoId,
-                        fechaInicio,
-                        fechaFin
-                );
+                asistenciaRepository
+                        .findByCursoIdAndCurso_Institucion_IdAndFechaBetweenOrderByFechaDesc(
+                                cursoId,
+                                institucionId,
+                                fechaInicio,
+                                fechaFin
+                        );
 
-        // Agrupar las asistencias por ID de alumno.
         Map<Long, List<Asistencia>> asistenciasPorAlumno =
                 registrosPeriodo.stream()
                         .collect(Collectors.groupingBy(
                                 asistencia -> asistencia.getAlumno().getId()
                         ));
 
-        // Generar un resumen para cada alumno matriculado.
         List<ResumenAsistenciaResponse> reportes = matriculas.stream()
-                .map(matricula -> {
-
-                    Long alumnoId = matricula.getAlumno().getId();
-
-                    List<Asistencia> registrosAlumno =
-                            asistenciasPorAlumno.getOrDefault(
-                                    alumnoId,
-                                    List.of()
-                            );
-
-                    return generarResumen(
-                            matricula,
-                            curso,
-                            registrosAlumno
-                    );
-                })
+                .map(matricula -> generarResumen(
+                        matricula,
+                        curso,
+                        asistenciasPorAlumno.getOrDefault(
+                                matricula.getAlumno().getId(),
+                                List.of()
+                        )
+                ))
                 .toList();
 
         return new ReporteCursoPeriodoResponse(
@@ -165,16 +164,15 @@ public class ReporteCursoAsistenciaService {
                 reportes.size(),
                 reportes
         );
-    }
+}
 
-    // Validar el usuario autenticado y sus permisos.
-    private Usuario validarUsuario(Authentication authentication) {
+private Usuario validarUsuario(Authentication authentication) {
 
         if (authentication == null || !authentication.isAuthenticated()) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Debes iniciar sesión"
-            );
+        throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Debes iniciar sesión"
+        );
         }
 
         Usuario usuario = usuarioRepository
@@ -189,56 +187,68 @@ public class ReporteCursoAsistenciaService {
                 : usuario.getRol().trim().toUpperCase(Locale.ROOT);
 
         if (!"ADMIN".equals(rol) && !"DOCENTE".equals(rol)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "No tienes permisos para consultar este reporte"
-            );
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "No tienes permisos para consultar este reporte"
+        );
         }
 
         return usuario;
-    }
+}
 
-    // Validar los datos del período solicitado.
-    private void validarPeriodo(
-            Long cursoId,
-            LocalDate fechaInicio,
-            LocalDate fechaFin) {
+private Long obtenerInstitucionId() {
+
+        try {
+        return authenticatedUserService.obtenerInstitucionId();
+        } catch (IllegalStateException e) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                e.getMessage()
+        );
+        }
+}
+
+private void validarPeriodo(
+        Long cursoId,
+        LocalDate fechaInicio,
+        LocalDate fechaFin) {
 
         if (cursoId == null || cursoId <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "El ID del curso no es válido"
-            );
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El ID del curso no es válido"
+        );
         }
 
         if (fechaInicio == null || fechaFin == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Debes indicar ambas fechas"
-            );
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Debes indicar ambas fechas"
+        );
         }
 
         if (fechaInicio.isAfter(fechaFin)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "La fecha de inicio no puede ser posterior a la fecha final"
-            );
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "La fecha de inicio no puede ser posterior a la fecha final"
+        );
         }
-    }
+}
 
-    // Obtener el curso y verificar los permisos del usuario.
-    private Curso obtenerCursoAutorizado(
-            Long cursoId,
-            Usuario usuario) {
+private Curso obtenerCursoAutorizado(
+        Long cursoId,
+        Usuario usuario,
+        Long institucionId) {
 
         if (cursoId == null || cursoId <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "El ID del curso no es válido"
-            );
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El ID del curso no es válido"
+        );
         }
 
-        Curso curso = cursoRepository.findById(cursoId)
+        Curso curso = cursoRepository
+                .findByIdAndInstitucion_Id(cursoId, institucionId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Curso no encontrado"
@@ -250,28 +260,27 @@ public class ReporteCursoAsistenciaService {
 
         if ("DOCENTE".equals(rol)) {
 
-            if (usuario.getDocente() == null
-                    || curso.getDocente() == null
-                    || !Objects.equals(
-                            curso.getDocente().getId(),
-                            usuario.getDocente().getId()
-                    )) {
+        if (usuario.getDocente() == null
+                || curso.getDocente() == null
+                || !Objects.equals(
+                        curso.getDocente().getId(),
+                        usuario.getDocente().getId()
+                )) {
 
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
                         "No tienes asignado este curso"
                 );
-            }
+        }
         }
 
         return curso;
-    }
+}
 
-    // Calcular el resumen de asistencia de un alumno.
-    private ResumenAsistenciaResponse generarResumen(
-            Matricula matricula,
-            Curso curso,
-            List<Asistencia> registros) {
+private ResumenAsistenciaResponse generarResumen(
+        Matricula matricula,
+        Curso curso,
+        List<Asistencia> registros) {
 
         var alumno = matricula.getAlumno();
 
@@ -289,7 +298,6 @@ public class ReporteCursoAsistenciaService {
                 .filter(a -> a.getEstado() == Asistencia.Estado.TARDANZA)
                 .count();
 
-        // Las tardanzas también cuentan como asistencia.
         double porcentaje = total == 0
                 ? 0.0
                 : Math.round(
@@ -307,5 +315,5 @@ public class ReporteCursoAsistenciaService {
                 tardanzas,
                 porcentaje
         );
-    }
+}
 }
